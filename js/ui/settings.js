@@ -1,5 +1,5 @@
-// Ayarlar: süre ve sınırlar, okuma ve görünüm, hatırlatma, yedekleme, sınav ağırlıkları.
-import { register, esc, icon, seg, onSeg, render, toast, sheet, confirmBox, link, tab } from './core.js';
+// Ayarlar: süre ve sınırlar, okuma ve görünüm, hatırlatma, yedekleme.
+import { register, esc, icon, seg, onSeg, toast, sheet, confirmBox, link, tab } from './core.js';
 import { ctx, saveSettings, loadState } from '../ctx.js';
 import { exportAll, validate, importAll } from '../data/backup.js';
 import { migrate } from '../data/migrate.js';
@@ -57,11 +57,8 @@ register('ayarlar', async (out, p) => {
     <label class="f" for="imt" style="margin-top:var(--s-3)">Ya da yedek metni</label><textarea id="imt" rows="3" placeholder="Yedek metnini buraya yapıştır"></textarea>
     <button class="btn" id="imp" style="margin-top:var(--s-2)">Yedeği önizle ve geri yükle</button>
   </section>
-  <section class="sect"><h2>Sınav ve başlangıç</h2>
-    <label class="f" for="exd">ÖABT sınav tarihin</label><input type="date" id="exd" value="${esc(s.examDate || '')}">
-    <p class="small muted" style="margin:var(--s-1) 0 var(--s-4)">Girersen kart aralıkları sınav gününü aşmaz ve Bugün ekranında kalan konulara göre tempo görürsün. Boş bırakabilirsin.</p>
+  <section class="sect"><h2>Dersler ve başlangıç</h2>
     <ul class="list">
-    <li>${link('oabt-agirlik', {}, `<span class="grow"><span class="t">ÖABT provası konu dağılımı</span><span class="s">${s.oabtWeights ? 'Sen değiştirdin' : 'Varsayılan dağılım'}</span></span>${icon('chev')}`)}</li>
     <li>${link('seviye', {}, `<span class="grow"><span class="t">Seviye belirlemeyi yeniden yap</span><span class="s">Her dersten en çok iki soru; bölerek yapabilirsin</span></span>${icon('chev')}`)}</li>
     <li>${link('ders-yonet', {}, `<span class="grow"><span class="t">Dersleri düzenle</span><span class="s">Gizle, dönemini değiştir, kendi dersini ekle</span></span>${icon('chev')}`)}</li>
     <li>${link('telefon', {}, `<span class="grow"><span class="t">Telefon denemesi</span><span class="s">15 dakikalık işaretlemeli liste</span></span>${icon('chev')}`)}</li>
@@ -77,7 +74,6 @@ register('ayarlar', async (out, p) => {
     onSeg(m, 'Yazı', v => save({ font: v }));
     onSeg(m, 'Boyut', v => save({ fontScale: +v }));
     onSeg(m, 'Satır', v => save({ lineHeight: v }));
-    m.querySelector('#exd').onchange = e => save({ examDate: e.target.value || null }, e.target.value ? 'Sınav tarihin kaydedildi.' : 'Sınav tarihi kaldırıldı.');
     // Sınır dışı ya da boş değer düzeltilir ve alanda gerçekten kaydedilen sayı görünür
     const num = (id, key, min, max, def) => { m.querySelector(id).onchange = async e => {
       const raw = e.target.value.trim(), v = raw === '' || !Number.isFinite(+raw) ? def : Math.max(min, Math.min(max, Math.round(+raw)));
@@ -141,21 +137,3 @@ register('ayarlar', async (out, p) => {
   };
 });
 
-// ÖABT provası konu dağılımı: ayarların ortasında 21 sayı alanı durmasın diye ayrı ekranda.
-register('oabt-agirlik', async (out) => {
-  out.title = 'ÖABT konu dağılımı';
-  const r = await fetch('content/exams.json'); if (!r.ok) throw new Error('exams.json yüklenemedi');
-  const ex = await r.json();
-  const W = ctx.settings.oabtWeights || {};
-  out.body = `<div class="read"><h1>ÖABT provası konu dağılımı</h1><p class="small muted">${esc(ex.oabt.note)} Her bölümün yüzde payını yaz; toplam 100 olmalı.</p>
-    <table class="vtable"><tbody>${ex.oabt.parts.map((pt, i) => `<tr><td><label for="w${i}">${esc(pt.name)}</label></td><td style="width:96px"><input type="number" id="w${i}" data-w="${esc(pt.name)}" min="0" max="100" step="0.5" inputmode="decimal" value="${W[pt.name] ?? pt.pct}"></td></tr>`).join('')}</tbody></table>
-    <div class="row" style="margin-top:var(--s-3)"><span class="small" id="wsum" aria-live="polite"></span><span class="spacer"></span><button class="btn" id="wreset">Varsayılana dön</button><button class="btn primary" id="wsave">Kaydet</button></div></div>`;
-  out.after = m => {
-    const save = async (patch, msg) => { await saveSettings(patch); applySettings(); if (msg) toast(msg); };
-    const ws = [...m.querySelectorAll('[data-w]')];
-    const sum = () => { const t = Math.round(ws.reduce((a, i) => a + (+i.value || 0), 0) * 100) / 100; m.querySelector('#wsum').textContent = `Toplam: ${t.toLocaleString('tr-TR')}`; return t; };
-    ws.forEach(i => i.oninput = sum); sum();
-    m.querySelector('#wsave').onclick = async () => { const t = sum(); if (ws.some(i => +i.value < 0)) { toast('Bir bölümün payı eksi olamaz.'); return; } if (Math.abs(t - 100) > 0.01) { toast(`Toplam ${t.toLocaleString('tr-TR')}; 100 olmalı.`); return; } await save({ oabtWeights: Object.fromEntries(ws.map(i => [i.dataset.w, +i.value])) }, 'Dağılım kaydedildi.'); };
-    m.querySelector('#wreset').onclick = async () => { await save({ oabtWeights: null }, 'Varsayılan dağılıma dönüldü.'); render(); };
-  };
-});

@@ -70,7 +70,7 @@ register('ders', async (out, p) => {
   const sem = courseSem(c);
   const prereqs = [...new Set(c.units.flatMap(u => u.topics).flatMap(t => ctx.topicMeta[t].prereq).filter(x => ctx.topicMeta[x] && ctx.topicMeta[x].c !== c.id))];
   const missing = prereqs.filter(x => tstate(x).status === 'new');
-  let html = `<section class="hero"><p class="eyebrow">${c.note ? 'ÖABT hazırlığı · ' : sem ? `${Math.ceil(sem / 2)}. sınıf · ${sem}. yarıyıl · ` : c.track ? esc(ctx.index.tracks[c.track] || 'Seçmeli') + ' · ' : ''}${TAGS[c.tag] || ''}</p>
+  let html = `<section class="hero"><p class="eyebrow">${c.note ? 'Ek ders · ' : sem ? `${Math.ceil(sem / 2)}. sınıf · ${sem}. yarıyıl · ` : c.track ? esc(ctx.index.tracks[c.track] || 'Seçmeli') + ' · ' : ''}${TAGS[c.tag] || ''}</p>
     <h1>${esc(c.title)}</h1>${c.note ? `<p class="muted read">${esc(c.note)}</p>` : ''}`;
   if (c.nt) {
     const m = courseMastery(c.id) || 0;

@@ -1,7 +1,7 @@
 // Bugün ekranı ve plan oturumu.
 import { register, esc, icon, go, seg, onSeg, link, render } from './core.js';
-import { ctx, saveSettings, dueCards, misTopics, topicTitle, tstate, getKV, putKV, lastBackupDays, loadTopic, getQuestion, addedToday, planExtras, daysToExam, reviewRoom, trackTopics, isHidden, sameDay, liveQs, recordAttempt } from '../ctx.js';
-import { planToday, nextNewTopic, examPace } from '../engine/planner.js';
+import { ctx, saveSettings, dueCards, misTopics, topicTitle, getKV, putKV, lastBackupDays, loadTopic, getQuestion, addedToday, planExtras, reviewRoom, trackTopics, isHidden, sameDay, liveQs, recordAttempt } from '../ctx.js';
+import { planToday, nextNewTopic } from '../engine/planner.js';
 import { plural } from '../lib/tr.js';
 import { mountQuestion } from './question.js';
 import { activeExam, resumeHTML, wireResume } from './exam.js';
@@ -110,10 +110,6 @@ register('bugun', async (out) => {
   const nowD = new Date();
   const studiedToday = ctx.attempts.some(a => sameDay(a.at, nowD.getTime())) || Object.values(ctx.cards).some(c => c.last && sameDay(c.last, nowD.getTime())) || doneToday;
   const remindNow = ctx.settings.remind && !studiedToday && (nowD.getHours() > rh || (nowD.getHours() === rh && nowD.getMinutes() >= rm));
-  const left = daysToExam();
-  const remaining = Object.keys(ctx.topicMeta).filter(t => tstate(t).status === 'new').length;
-  const pace = left != null && left > 0 ? examPace(remaining, left) : null;
-  const paceLine = left === 0 ? 'Sınavın bugün. Başarılar!' : left < 0 && left != null ? 'Girdiğin sınav tarihi geçti; yeni tarihi Ayarlar ekranından yazabilirsin.' : pace ? `Sınava ${left} gün var. ${pace.studyDays ? `Günde bir konuyla kalan konuların yüzde ${pace.onTrackPct} kadarı biter; hepsi için günde ${pace.perDay} konu gerekir.` : 'Yeni konu zamanı geçti.'} Son 21 gün yalnız tekrar ve prova.` : '';
   const mig = ctx.migration && ctx.migration.from === 0 && (ctx.migration.moved.wrong || ctx.migration.moved.settings) && !(await getKV('migShown', null));
 
   out.body = `
@@ -129,7 +125,6 @@ register('bugun', async (out) => {
     <button class="btn primary big" id="start">${icon('play')} ${doneToday ? 'Bir plan daha çalış' : 'Bugünün planını başlat'}</button>` :
     `<p class="lead">${plan.capReached ? 'Bugünkü yeni kart sınırına ulaştın ve vadesi gelen tekrar yok; sıradaki konu yarın gelir. İstersen müfredattan' : 'Vadesi gelen tekrar yok ve sıradaki konuların bitti. Müfredattan'} istediğin dersi açabilir ya da karışık sınav çözebilirsin.</p><div class="row"><button class="btn primary" data-tab="mufredat">Müfredata git</button>${link('sinav', { mode: 'karisik' }, 'Karışık sınav', 'btn')}</div>`}
     ${plan.backlog ? `<p class="small muted" style="margin-top:var(--s-3)">Birikmiş tekrarların var; bugün yeni konu yok. Tekrarlar eridikçe yeni konular geri gelir.</p>` : ''}
-    ${paceLine ? `<p class="small muted" style="margin-top:var(--s-3)">${esc(paceLine)}</p>` : ''}
     ${plan.deferred ? `<p class="small muted" style="margin-top:var(--s-3)">${plural(plan.deferred, 'tekrar')} sonraki günlere dağıtıldı; hepsini tek günde yığmıyoruz.</p>` : ''}
   </section>
   ${doneCount ? `<section class="sect"><h2 class="sr">Özet</h2><div class="stats">
@@ -142,7 +137,7 @@ register('bugun', async (out) => {
   ${showSurprise ? `<section class="sect"><div class="panel soft"><h2 class="sub">Haftanın sürpriz sınavı</h2><p>Açtığın konulardan 5 soru. Haftada bir kez gelir; sonucun ustalık puanlarına işler.</p>${link('sinav', { mode: 'surpriz' }, 'Beş soruyu çöz', 'btn primary')}</div></section>` : ''}
   ${needBackup ? `<section class="sect"><div class="note warn"><b>Yedek alma zamanı.</b> ${bdays === null ? 'Henüz hiç yedek almadın.' : `Son yedek ${bdays} gün önce.`} İlerlemen yalnız bu cihazda; telefon değişirse ya da tarayıcı verisi silinirse yedekle geri dönersin. ${link('ayarlar', { focus: 'yedek' }, 'Yedek al', 'btn sm')}</div></section>` : ''}
   <section class="sect"><h2 class="sub">Kısa yollar</h2><ul class="list">
-    <li>${link('sinav-sec', {}, `${icon('doc')}<span class="grow"><span class="t">Sınavlar</span><span class="s">Konu, ders, dönem, yanlışlarım, ÖABT provası, ÖSYM soruları</span></span>${icon('chev')}`)}</li>
+    <li>${link('sinav-sec', {}, `${icon('doc')}<span class="grow"><span class="t">Sınavlar</span><span class="s">Konu, ders, dönem, karışık ve yalnız yanlışların</span></span>${icon('chev')}`)}</li>
     <li>${link('dogrulanacak', {}, `${icon('flag')}<span class="grow"><span class="t">Doğrulanacak bilgiler</span><span class="s">Resmî kaynaktan kontrol edilmesi gereken ifadeler</span></span>${icon('chev')}`)}</li>
   </ul></section>`;
   out.after = m => {

@@ -1,37 +1,21 @@
 // Sınav modları, sınav oturumu, sonuç analizi ve seviye belirleme.
 import { register, esc, icon, link, toast, setLeaveGuard, confirmBox, closeSheet, go, render } from './core.js';
 import { ctx, loadCourse, loadAllCourses, recordAttempt, topicTitle, getQuestion, putKV, getKV, saveSettings, setTopicState, introduceCards, courseSem, tstate, scheduleQuestions, liveQs, delKV } from '../ctx.js';
-import { buildWeighted, pickBalanced, shuffle, analyze } from '../engine/scoring.js';
+import { pickBalanced, shuffle, analyze } from '../engine/scoring.js';
 import { mountQuestion, reviewHTML } from './question.js';
 import { isoWeek } from './today.js';
 import { plural } from '../lib/tr.js';
 
 const MODES = {
   konu: 'Konu sınavı', ders: 'Ders sınavı', donem: 'Dönem sonu sınavı', karisik: 'Karışık sınav', yanlis: 'Yalnız yanlışlarım',
-  yanilgi: 'Emin olup yanıldıklarım', surpriz: 'Sürpriz sınav', oabt: 'ÖABT provası', 'ags-eb': 'AGS: Eğitim bilimleri', 'ags-mev': 'AGS: Mevzuat',
+  yanilgi: 'Emin olup yanıldıklarım', surpriz: 'Sürpriz sınav',
 };
-let exams = null;
-async function loadExams() {
-  if (!exams) { const r = await fetch('content/exams.json'); if (!r.ok) throw new Error('exams.json yüklenemedi'); exams = await r.json(); }
-  return exams;
-}
 // Açılmış konular; silinen derslerin konuları sayılmaz
 const openedTopics = () => Object.values(ctx.topicState).filter(t => t.status !== 'new' && ctx.topicMeta[t.id]).map(t => t.id);
-/** ÖABT provaları, eskiden yeniye. Her prova kendi kimliğini (run) taşır; eski kayıtlar bir saatten uzun aradan ayrılır. */
-export function recentRuns(attempts) {
-  const runs = []; let prev = null;
-  for (const a of attempts.filter(a => a.mode === 'oabt').sort((x, y) => x.at - y.at)) {
-    if (!prev || (a.run || prev.run ? a.run !== prev.run : a.at - prev.at > 3600000)) runs.push([]);
-    runs[runs.length - 1].push(a); prev = a;
-  }
-  return runs;
-}
-/** Son n provada çıkan sorular */
-export const recentRunQuestions = (attempts, n = 2) => new Set(recentRuns(attempts).slice(-n).flat().map(a => a.q));
 /** Yarım kalan sınav (sayfa yenilense de sürdürülebilir). Silinmiş dersin sorusu kaldıysa ya da çok eskiyse gösterilmez. */
 export async function activeExam() {
   const a = await getKV('activeExam', null);
-  return a && a.qids && Date.now() - a.at < 7 * 86400000 && (a.items.length || a.end) ? { ...a, title: MODES[a.params.mode] || 'Sınav' } : null;
+  return a && a.qids && MODES[a.params.mode] && Date.now() - a.at < 7 * 86400000 && (a.items.length || a.end) ? { ...a, title: MODES[a.params.mode] || 'Sınav' } : null;
 }
 export const resumeHTML = a => a ? `<section class="sect"><div class="panel soft"><h2 class="sub">Yarım kalan sınav</h2><p>${esc(a.title)}: ${a.qids.length} sorudan ${a.items.length} tanesini yanıtladın.${a.end ? (a.end > Date.now() ? ` Kalan süre ${Math.ceil((a.end - Date.now()) / 60000)} dakika.` : ' Süresi doldu; sonucunu görebilirsin.') : ''}</p><div class="row"><button class="btn primary" data-resume>${a.end && a.end <= Date.now() ? 'Sonucu gör' : 'Sınava devam et'}</button><button class="btn quiet" data-drop>Bırak</button></div></div></section>` : '';
 export function wireResume(m, redraw) {
@@ -43,7 +27,6 @@ const usable = q => q && q.t;
 
 register('sinav-sec', async (out) => {
   out.title = 'Sınavlar';
-  const ex = await loadExams();
   const half = await activeExam(), nWrong = liveQs(ctx.wrongList).length, nMis = liveQs(ctx.misList).length;
   const sems = [1, 2, 3, 4, 5, 6, 7, 8].filter(s => Object.values(ctx.courses).some(c => courseSem(c) === s && c.nt));
   const row = (mode, params, title, sub) => `<li>${link('sinav', { mode, ...params }, `<span class="grow"><span class="t">${title}</span><span class="s">${sub}</span></span>${icon('chev')}`)}</li>`;
@@ -51,12 +34,6 @@ register('sinav-sec', async (out) => {
   const bySem = sems.map(s => [s, req.filter(c => courseSem(c) === s).sort((a, b) => a.title.localeCompare(b.title, 'tr'))]).filter(([, l]) => l.length);
   out.body = `<section class="hero read"><h1>Neyi gerçekten bildiğini gör.</h1><p class="lead">Her soruda eminliğini de seçersin. Sonuçta yalnız puan değil, zayıf konular ve sıradaki adımlar çıkar.</p></section>
   ${resumeHTML(half)}
-  <section class="sect"><h2 class="sub">Sınava hazırlık</h2><ul class="list">
-    ${row('oabt', {}, esc(ex.oabt.title), `${ex.oabt.n} soru · ${ex.oabt.minutes} dakika · ${ex.oabt.year} dağılımı · boş bırakabilirsin`)}
-    ${ex.ags.map(a => row(a.id, {}, esc(a.title), `20 soruluk çalışma seti · sınavdaki payı %${String(a.pct).replace('.', ',')}`)).join('')}
-    <li>${link('osym', {}, `<span class="grow"><span class="t">ÖSYM soruları</span><span class="s">Gerçek sorularla dene, cevaplarını gir</span></span>${icon('chev')}`)}</li>
-    <li>${link('provalar', {}, `<span class="grow"><span class="t">Prova sonuçların</span><span class="s">Netlerinin zaman içindeki değişimi ve zayıf bölümler</span></span>${icon('chev')}`)}</li>
-  </ul><p class="small muted">${esc(ex.oabt.note)}</p></section>
   <section class="sect"><h2 class="sub">Kısa sınavlar</h2><ul class="list">
     ${row('karisik', {}, 'Karışık sınav (10 soru)', 'Açtığın konulardan, her konudan en çok iki soru')}
     ${row('yanlis', {}, 'Yalnız yanlışlarım', nWrong ? plural(nWrong, 'soru') + ' listede' : 'Henüz yanlış yok')}
@@ -71,8 +48,7 @@ register('sinav-sec', async (out) => {
 });
 
 async function buildSet(p) {
-  const ex = await loadExams();
-  let qs = [], info = '', timer = 0, feedback = true, plan = null, skip = false;
+  let qs = [], info = '';
   const fromCourses = async (ids, n) => { for (const id of ids) await loadCourse(id); return pickBalanced(ids.flatMap(id => ctx.cache[id]?.questions || []), n); };
   switch (p.mode) {
     case 'konu': { const t = ctx.topicMeta[p.topic]; const c = await loadCourse(t.c); qs = shuffle(c.questions.filter(q => q.topic === p.topic)); info = topicTitle(p.topic); break; }
@@ -93,33 +69,8 @@ async function buildSet(p) {
     }
     case 'yanlis': qs = (await Promise.all(liveQs(ctx.wrongList).slice(-40).map(getQuestion))).filter(usable); qs = shuffle(qs).slice(0, 20); break;
     case 'yanilgi': qs = (await Promise.all(liveQs(ctx.misList).map(getQuestion))).filter(usable).slice(0, 20); break;
-    case 'oabt': {
-      await loadAllCourses();
-      const w = ctx.settings.oabtWeights || {};
-      // Teşhir sınırı: son iki provada gelen sorular, havuz yetiyorsa bu provaya alınmaz.
-      const seen = recentRunQuestions(ctx.attempts, 2);
-      const reused = [];
-      const parts = ex.oabt.parts.map(pt => {
-        const pct = w[pt.name] ?? pt.pct;
-        const all = pt.courses.flatMap(c => ctx.cache[c]?.questions || []).filter(q => q.t !== 'match' && q.t !== 'order');
-        const want = Math.ceil(ex.oabt.n * pct / 100);
-        const fresh = all.filter(q => !seen.has(q.id));
-        if (fresh.length < want && all.length > fresh.length) reused.push(pt.name);
-        return { name: pt.name, pct, pool: fresh.length >= want ? fresh : all };
-      });
-      const r = buildWeighted(parts, ex.oabt.n);
-      qs = r.questions; plan = r; timer = ex.oabt.minutes * 60; feedback = false;
-      info = [r.missing.length ? `Henüz sorusu olmayan bölümler (${r.missing.join(', ')}) diğer bölümlere oranla dağıtıldı.` : '',
-        reused.length ? `Şu bölümlerin sorularının çoğunu son provalarda gördün; puanın biraz şişkin olabilir: ${reused.join(', ')}.` : ''].filter(Boolean).join(' ');
-      skip = true;
-      break;
-    }
-    case 'ags-eb': case 'ags-mev': {
-      const a = ex.ags.find(x => x.id === p.mode);
-      qs = await fromCourses(a.courses.filter(c => ctx.courses[c]?.nt), 20); info = a.gap; break;
-    }
   }
-  return { qs, info, timer, feedback, plan, skip };
+  return { qs, info, timer: 0, feedback: true, plan: null, skip: false };
 }
 
 /** Yarım kalan sınavı kayıttan kurar */
@@ -160,7 +111,7 @@ register('sinav', async (out, p) => {
         if (!finished) drop();
       } else if (!finished && !items.length) drop();
       clearInterval(iv); return true;
-    });
+    }, () => !finished && items.length > 0 && i < qs.length);
     const intro = `${info ? `<p class="small muted">${esc(info)}</p>` : ''}${timer ? `<p class="small muted">Süre: ${Math.round(timer / 60)} dakika. Cevaplar sınav bitince gösterilir.${skip ? ' Gerçek sınavdaki gibi 4 yanlış 1 doğruyu götürür; emin değilsen "Boş bırak" diyebilirsin.' : ''}</p>` : ''}`;
     const clock = () => { const left = Math.max(0, Math.round((end - Date.now()) / 1000)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
     const head = () => `<div class="row" style="margin-bottom:var(--s-3)"><span class="small muted">${esc(MODES[p.mode])}</span><span class="spacer"></span>${timer ? `<span class="tag" id="tm" aria-live="off">${icon('clock')} <span>${clock()}</span></span>` : ''}</div><div class="bar" style="margin-bottom:var(--s-4)"><i style="width:${i / qs.length * 100}%"></i></div>`;
@@ -196,7 +147,7 @@ register('sinav', async (out, p) => {
       if (finished) return; finished = true; clearInterval(iv); closeSheet(); setLeaveGuard(null);
       const r = analyze(items, topicTitle);
       const hist = await getKV('examHistory', { list: [] });
-      hist.list.push({ mode: p.mode, at: Date.now(), n: items.length, right: r.right, total: qs.length, ...(p.mode === 'oabt' ? { net: r.net } : {}) });
+      hist.list.push({ mode: p.mode, at: Date.now(), n: items.length, right: r.right, total: qs.length });
       await putKV('examHistory', { list: hist.list.slice(-100) });
       await drop();
       go('sinav-sonuc', { mode: p.mode, r, items: items.map(x => ({ id: x.q.id, answer: x.answer, correct: x.correct, conf: x.conf, ...(x.ord ? { ord: x.ord } : {}), ...(x.skip ? { skip: true } : {}) })), total: qs.length, plan: plan && plan.plan }, { replace: true });
@@ -216,12 +167,8 @@ register('sinav-sonuc', async (out, p) => {
   const wrong = p.items.map((x, i) => ({ ...x, q: qs[i] })).filter(x => !x.correct && x.q);
   const skipped = p.items.filter(x => x.skip).length;
   const unanswered = p.total - p.items.length;
-  const fmt = n => n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
-  const net = r.net ?? (r.right - (p.items.length - r.right - skipped) / 4);
-  const netLine = p.mode === 'oabt' ? `Net: ${fmt(net)} (4 yanlış 1 doğruyu götürür${skipped ? `; ${skipped} soruyu boş bıraktın, boşlar netten düşmez` : ''}). ` : '';
-  const stratLine = p.mode === 'oabt' && r.netIfSkipUnsure != null ? `<p class="small">"Emin değilim" deyip yanlış yaptığın ${r.unsureWrong} soruyu boş bıraksaydın netin ${fmt(r.netIfSkipUnsure)} olurdu.${r.netIfSkipUnsure > net ? ' Emin olmadığında boş bırakmak sana kazandırıyor.' : ''}</p>` : '';
   out.body = `<section class="hero read"><p class="eyebrow">${esc(MODES[p.mode] || '')}</p><h1>${r.right} / ${p.total} doğru</h1>
-    <p class="lead">${netLine}${unanswered ? `${unanswered} soru süre bittiği için cevapsız kaldı. ` : ''}${r.misconceptions.length ? `${r.misconceptions.length} soruda emin olup yanıldın; bu sorular yarından itibaren planında yeniden sorulacak.` : 'Emin olup yanıldığın soru yok.'}</p>${stratLine}</section>
+    <p class="lead">${unanswered ? `${unanswered} soru süre bittiği için cevapsız kaldı. ` : ''}${r.misconceptions.length ? `${r.misconceptions.length} soruda emin olup yanıldın; bu sorular yarından itibaren planında yeniden sorulacak.` : 'Emin olup yanıldığın soru yok.'}</p></section>
   <section class="sect"><h2>Sıradaki ${r.next.length === 1 ? 'adım' : r.next.length + ' adım'}</h2><ol class="vsteps">${r.next.map(n => `<li>${esc(n.text)}${n.topic ? ` ${link('konu', { id: n.topic }, 'Konuyu aç', 'btn quiet sm')}` : ''}</li>`).join('')}</ol></section>
   <section class="sect"><h2>Konulara göre</h2><ul class="list">${r.topics.map(t => `<li>${link('konu', { id: t.topic }, `<span class="grow"><span class="t">${esc(t.title)}</span><span class="s">${t.ok} / ${t.n} doğru${t.mis ? ` · ${t.mis} soruda emin olup yanıldın` : ''}</span></span>${icon('chev')}`)}</li>`).join('')}</ul></section>
   ${p.plan ? `<section class="sect"><h3>Bölüm dağılımı</h3><div class="scroll" tabindex="0" role="group" aria-label="Bölüm dağılımı"><table class="vtable"><thead><tr><th>Bölüm</th><th>Soru</th></tr></thead><tbody>${p.plan.map(x => `<tr><td>${esc(x.name)}</td><td>${x.n}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
@@ -230,7 +177,7 @@ register('sinav-sonuc', async (out, p) => {
     return `<details class="wrongq"><summary><span class="wn" aria-hidden="true">${k + 1}</span><span class="grow">${esc(q.stem.slice(0, 140))}${q.stem.length > 140 ? '…' : ''}</span>${x.skip ? '<span class="tag">Boş</span>' : x.conf === 'sure' ? '<span class="tag">Emin olduğun soru</span>' : ''}</summary>
       ${reviewHTML(q, x.answer, x.conf, { stem: q.stem.length > 140, ord: x.ord })}</details>`;
   }).join('')}</section>` : ''}
-  <section class="sect"><div class="row"><button class="btn primary" data-tab="bugun">Bugün ekranına dön</button>${wrong.some(x => !x.skip) ? link('sinav', { mode: 'yanlis' }, 'Yanlışlarımı yeniden çöz', 'btn') : ''}${p.mode === 'oabt' ? link('provalar', {}, 'Prova sonuçların', 'btn') : ''}</div></section>`;
+  <section class="sect"><div class="row"><button class="btn primary" data-tab="bugun">Bugün ekranına dön</button>${wrong.some(x => !x.skip) ? link('sinav', { mode: 'yanlis' }, 'Yanlışlarımı yeniden çöz', 'btn') : ''}</div></section>`;
 });
 
 // ---- Seviye belirleme: ders başına farklı konulardan 2 soru (ilk soruda emin olup yanılırsa 1), eminlik ile 4 grup.

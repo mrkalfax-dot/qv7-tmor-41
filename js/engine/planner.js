@@ -53,7 +53,7 @@ export function planToday(input) {
 }
 
 /**
- * Sıradaki yeni konu. Dersler arasında, ders ağırlığına (courses[id].w: ÖABT bölüm payı) oranla
+ * Sıradaki yeni konu. Dersler arasında, ders ağırlığına (courses[id].w: sınıftaki işe yakınlığı) oranla
  * dönüşümlü seçilir: açılan konu sayısı ağırlığına göre en geride kalan dersin sıradaki konusu verilir.
  * Aynı dersten art arda en çok 2 yeni konu açılır. Ders içinde ünite sırası korunur.
  * Seviye belirlemede "biliyor" çıkan konular dersin sonuna bırakılır.
@@ -119,15 +119,3 @@ export function nextQuestionDue(entry, correct, conf, dayStartMs) {
   return { due: dayStartMs + QSTEPS[entry.n] * DAY, n: entry.n + 1 };
 }
 
-/**
- * Sınava göre tempo: kalan konuları, son 21 gün yalnız tekrar ve prova kalacak biçimde günlere böler.
- * Döner: {perDay, studyDays, onTrackPct} ya da sınav tarihi yoksa null.
- * onTrackPct: günde 1 yeni konu temposuyla sınava kadar bitecek konu oranı (%).
- */
-export function examPace(remainingTopics, daysLeft, currentPerDay = 1) {
-  if (daysLeft == null) return null;
-  const studyDays = Math.max(0, daysLeft - 21);
-  const perDay = remainingTopics ? Math.ceil(remainingTopics / Math.max(1, studyDays)) : 0;
-  const onTrackPct = remainingTopics ? Math.min(100, Math.round(100 * currentPerDay * studyDays / remainingTopics)) : 100;
-  return { perDay, studyDays, onTrackPct };
-}

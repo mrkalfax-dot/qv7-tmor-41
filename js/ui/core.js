@@ -46,19 +46,58 @@ export function register(name, fn) { screens[name] = fn; }
 // Her görünüm kendi kaydırma konumunu taşır; geri dönünce liste kaldığı yerde açılır.
 const nav = { tab: 'bugun', root: { name: 'bugun', params: {} }, stack: [] };
 const topView = () => nav.stack[nav.stack.length - 1] || nav.root;
-let leaveGuard = null;
-export function setLeaveGuard(fn) { leaveGuard = fn; }
+let leaveGuard = null, guardAsks = null;
+/** fn: ekrandan çıkmadan önce çalışır, false dönerse çıkılmaz. asks: şu an soru sorulacak mı (kaydırarak dönüşte ekran önce yerinde tutulur). */
+export function setLeaveGuard(fn, asks = null) { leaveGuard = fn; guardAsks = asks; }
 
 async function guardOK() {
   if (!leaveGuard) return true;
   const ok = await leaveGuard();
-  if (ok) leaveGuard = null;
+  if (ok) leaveGuard = guardAsks = null;
   return ok;
 }
-// Telefonun geri tuşu: her alt ekran geçmişe bir adım yazar (d: derinlik). Adres değişmez.
-const mark = (how, url) => { try { history[how + 'State']({ d: nav.stack.length }, '', url); } catch { /* geçmişe izin vermeyen çerçeve: yalnız uygulama içi Geri çalışır */ } };
+// ---- telefonun geçmişi: her adım, gösterdiği ekranın tamamını taşır (i: sıra). Kenardan kaydırınca
+// telefon hangi adımın resmini gösteriyorsa uygulama da o ekranı çizer; geri de ileri de tek adımdır.
+const views = []; let pos = 0;
+const snap = () => ({ tab: nav.tab, root: nav.root, stack: [...nav.stack] });
+const portable = () => { try { const v = JSON.stringify({ tab: nav.tab, stack: nav.stack.map(x => ({ name: x.name, params: x.params })) }); return v.length < 4000 ? v : ''; } catch { return ''; } };
+function mark(how, url) {
+  if (how === 'push') { pos++; views.length = pos; }
+  views[pos] = snap();
+  try { history[how + 'State']({ i: pos, v: portable() }, '', url); } catch { /* geçmişe izin vermeyen çerçeve: yalnız uygulama içi Geri çalışır */ }
+}
+// Yeniden açılınca kendiliğinden baştan başlamaması gereken çalışmalar
+const RUN = new Set(['sinav', 'tekrar-oturum']);
+function show(i, saved) {
+  const forward = i > pos;
+  let v = views[i];
+  if (!v) { // sayfa yenilenmeden önceki adım: kaydındaki ekranı kur
+    let o = null; try { o = JSON.parse(saved); } catch { /* kayıt yok: sekme kökü */ }
+    const t = o && TABS.some(x => x.id === o.tab) ? o.tab : nav.tab;
+    const stack = (o && Array.isArray(o.stack) ? o.stack : []).filter(x => screens[x.name]).map(x => ({ name: x.name, params: x.params || {}, y: 0 }));
+    v = views[i] = { tab: t, root: { name: t, params: {}, y: 0 }, stack };
+    if (stack.length && RUN.has(stack[stack.length - 1].name)) stack[stack.length - 1].closed = true;
+  }
+  topView().y = window.scrollY;
+  pos = i; nav.tab = v.tab; nav.root = v.root; nav.stack = [...v.stack];
+  if (forward && RUN.has(topView().name)) topView().closed = true;
+  document.documentElement.classList.add('still'); // telefon kendi kaydırma canlandırmasını oynatıyor, üstüne ikincisi binmesin
+  render();
+}
+let moving = null; // süren geçmiş adımı
+function step(delta) {
+  if (moving) return moving.done;
+  const to = pos + delta; let end;
+  const done = new Promise(r => { end = r; });
+  moving = { done, end: () => { clearTimeout(t); moving = null; end(); } };
+  // Geçmişi yanıt vermeyen çerçevede de Geri çalışsın
+  const t = setTimeout(() => { if (pos !== to && views[to]) show(to); if (moving) moving.end(); }, 500);
+  try { history.go(delta); } catch { /* yukarıdaki süre dolunca elle geçilir */ }
+  return done;
+}
 
 export async function go(name, params = {}, { replace = false } = {}) {
+  if (moving) await moving.done;
   // Çift dokunuş aynı ekranı iki kez açmasın
   const same = () => { const cur = nav.stack[nav.stack.length - 1]; return !replace && !!cur && cur.name === name && JSON.stringify(cur.params) === JSON.stringify(params); };
   if (same() || !(await guardOK()) || same()) return;
@@ -71,13 +110,16 @@ export async function go(name, params = {}, { replace = false } = {}) {
 /** Ana sekmede miyiz (açık alt ekran, pencere ya da çalışma yok) */
 export const atRoot = () => !nav.stack.length && !openSheet;
 export async function back() {
+  if (moving || !nav.stack.length) return;
   if (!(await guardOK())) return;
-  if (!nav.stack.length) return;
+  const p = views[pos - 1], n = nav.stack.length - 1;
+  if (p && p.tab === nav.tab && p.stack.length === n && p.stack.every((x, k) => x === nav.stack[k])) return step(-1); // telefonun Geri hareketiyle aynı adım
   nav.stack.pop();
   mark('replace');
   render();
 }
 export async function tab(id) {
+  if (moving) await moving.done;
   if (!(await guardOK())) return;
   nav.tab = TABS.some(t => t.id === id) ? id : 'bugun';
   nav.root = { name: nav.tab, params: {}, y: 0 };
@@ -94,19 +136,24 @@ export function initRouter() {
   const h0 = location.hash.slice(1);
   nav.tab = TABS.some(t => t.id === h0) ? h0 : 'bugun';
   nav.root = { name: nav.tab, params: {}, y: 0 };
+  if (Number.isInteger(history.state?.i)) pos = history.state.i;
   mark('replace');
   try { history.scrollRestoration = 'manual'; } catch { /* desteklenmiyor */ }
-  // Dışarıdan gelen adres değişikliği (yer imi, elle yazma); uygulamanın kendi adımları popstate ile işlenir
-  addEventListener('hashchange', () => { if (typeof history.state?.d === 'number') return; const h = location.hash.slice(1); if (TABS.some(t => t.id === h)) tab(h); });
+  // Dışarıdan gelen adres değişikliği (yer imi, elle yazma) yeni bir adımdır; uygulamanın kendi adımları popstate ile işlenir
+  addEventListener('hashchange', () => { if (history.state) return; const h = location.hash.slice(1); if (TABS.some(t => t.id === h)) { pos++; views.length = pos; tab(h); } });
   addEventListener('popstate', async e => {
-    const d = e.state?.d;
-    if (typeof d !== 'number') return;
-    if (openSheet) { openSheet(null); mark('push', '#' + nav.tab); return; } // geri tuşu önce açık pencereyi kapatır
-    if (d < nav.stack.length) {
-      if (!(await guardOK())) { mark('push', '#' + nav.tab); return; }
-      nav.stack.length = d; mark('replace', '#' + nav.tab); render();
-    } else if (d > 0) history.back(); // uygulama içi Geri ile zaten geçilmiş adım
-    else mark('replace', '#' + nav.tab);
+    const st = e.state;
+    if (!st) return;
+    if (!Number.isInteger(st.i)) { nav.stack = []; mark('replace', '#' + nav.tab); render(); return; } // eski sürümden kalan adım
+    const delta = st.i - pos;
+    if (!delta) { moving?.end(); return; } // zaten bu ekrandayız
+    if (openSheet) { openSheet(null); history.go(-delta); return; } // geri hareketi önce açık pencereyi kapatır, ekran yerinde kalır
+    if (leaveGuard) {
+      if (guardAsks && guardAsks()) { history.go(-delta); if (await guardOK()) step(delta); return; } // önce soru, sonra çıkış
+      await guardOK();
+    }
+    show(st.i, st.v);
+    moving?.end();
   });
 }
 
@@ -143,7 +190,10 @@ export async function render() {
   const fn = screens[view.name] || screens.bugun;
   const out = { title: '', body: '', after: null, actions: '', focus: false, prog: '', hideSearch: false };
   try {
-    await fn(out, view.params);
+    if (view.closed) {
+      out.title = 'Çalışma kapandı';
+      out.body = state('repeat', 'Bu çalışmadan çıkmıştın', 'İstersen baştan başlat, istersen geri dön. Önceki cevapların kayıtlı.', '<button class="btn primary" data-act="reopen">Baştan başlat</button><button class="btn" data-act="back">Geri dön</button>');
+    } else await fn(out, view.params);
   } catch (e) {
     console.error(e);
     out.title = 'Bir sorun çıktı'; out.after = null; out.actions = ''; out.prog = '';
@@ -203,12 +253,14 @@ export function wireGlobal() {
     if (same && last.el && !last.el.isConnected && !e.target.closest('[data-up],[data-down]')) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     last = { t: e.timeStamp, x: e.clientX, y: e.clientY, el: e.target };
   }, true);
+  document.addEventListener('pointerdown', () => document.documentElement.classList.remove('still'), true);
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-tab],[data-go],[data-act="back"],[data-act="retry"]');
+    const t = e.target.closest('[data-tab],[data-go],[data-act="back"],[data-act="retry"],[data-act="reopen"]');
     if (!t) return;
     if (t.dataset.tab) { e.preventDefault(); tab(t.dataset.tab); }
     else if (t.dataset.go) { e.preventDefault(); let p = {}; try { p = t.dataset.p ? JSON.parse(t.dataset.p) : {}; } catch { } go(t.dataset.go, p); }
     else if (t.dataset.act === 'retry') render();
+    else if (t.dataset.act === 'reopen') { topView().closed = false; render(); }
     else back();
   });
   // Bağlantı değişince yalnız şerit değişir; ekran yeniden kurulmaz (sınav ve kart oturumu sürer)

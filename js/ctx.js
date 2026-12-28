@@ -9,7 +9,7 @@ export const DEFAULTS = {
   key: 'settings', minutes: 15, newPerDay: 15, reviewCap: 150, retention: 0.9, theme: 'system', font: 'sans',
   fontScale: 1, lineHeight: 'normal', letterSpacing: false, contrast: 'normal', reduceMotion: false,
   remindAt: '20:00', remind: false, backupEveryDays: 7, hidden: [], deleted: [], semOverride: {}, customCourses: [], track: '',
-  oabtWeights: null, onboarded: false, examDate: null,
+  onboarded: false,
 };
 
 export const ctx = {
@@ -160,18 +160,8 @@ export async function introduceCards(tid, startGrade = null) {
   return n;
 }
 const DAY = 86400000;
-/** Kart aralığı sınav gününü aşmasın: sınav tarihi girildiyse en uzun aralık sınava 3 gün kalana kadar. */
-export function daysToExam(now = Date.now()) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ctx.settings.examDate || ''); if (!m) return null;
-  // Takvim günü farkı, cihazın kendi saatine göre (tarih metni doğrudan ayrıştırılırsa UTC sayılır ve gece yarısı kayar)
-  const t = new Date(now);
-  return Math.round((new Date(+m[1], +m[2] - 1, +m[3]) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / DAY);
-}
 /** Kart notlanırken de düğmelerdeki önizlemede de aynı ayarlar kullanılır. */
-export const opts = () => {
-  const left = daysToExam();
-  return { retention: ctx.settings.retention, ...(left != null && left > 4 ? { maxDays: Math.min(365, left - 3) } : {}) };
-};
+export const opts = () => ({ retention: ctx.settings.retention });
 export async function gradeCard(kid, g) {
   const cur = ctx.cards[kid] || newCard(kid);
   const { card, log } = fsrsReview(cur, g, Date.now(), opts());
@@ -245,21 +235,6 @@ export async function recordAttempt(q, res, conf, ms, mode, extra = {}) {
 export async function scheduleQuestions(list, now = Date.now()) {
   for (const { q, day } of list) if (!ctx.qdue[q]) ctx.qdue[q] = { due: startOfDay(now) + day * DAY, n: 0, probe: true };
   await putKV('qdue', { map: ctx.qdue });
-}
-/** ÖSYM sorularında yanlış çıkan konular: açılmamışsa yeni konu sırasında öne geçer, açılmışsa yarından başlayarak iki sorusu sorulur. */
-export async function prioritize(topics) {
-  const ts = [...new Set(topics)].filter(t => ctx.topicMeta[t]); if (!ts.length) return 0;
-  const cur = (await getKV('oncelik', { ids: [] })).ids || [];
-  await putKV('oncelik', { ids: [...new Set([...ts, ...cur])].slice(0, 60) });
-  const list = []; let day = 1;
-  for (const t of ts) {
-    if (tstate(t).status === 'new') continue;
-    const c = await loadCourse(ctx.topicMeta[t].c);
-    const qs = c.questions.filter(q => q.topic === t && !['match', 'order'].includes(q.t)).slice(0, 2);
-    for (const q of qs) list.push({ q: q.id, day: Math.min(7, day++) });
-  }
-  if (list.length) await scheduleQuestions(list);
-  return ts.length;
 }
 
 /** Vadesi gelen sorular (en eski vade önce). Gizli derslerin soruları çıkarılır. */

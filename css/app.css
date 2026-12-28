@@ -177,6 +177,7 @@ textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
 .sfoot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-3); font-size: var(--t-sm); color: var(--c-ink-2); }
 @keyframes stripIn { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .strip { animation: none; } }
+:root.still .strip, :root.still .bar > i { animation: none; transition: none; }
 :root[data-motion="az"] .strip { animation: none; }
 .opt .k:empty { background: transparent; border: 1.5px solid var(--c-ctl); }
 .qreview .qstem { font-size: var(--t-md); }
@@ -372,12 +373,7 @@ details.more > summary { cursor: pointer; font-weight: 700; color: var(--c-prima
 .player .row + .row { margin-top: var(--s-2); }
 html.focus .player { bottom: calc(8px + env(safe-area-inset-bottom)); }
 @media (min-width: 1000px) { .player { bottom: 16px; } }
-/* Prova grafiği ve ince çubuklar */
-.chart.net { min-width: 0; max-width: 720px; }
-.chart.net .grid { stroke: var(--c-line); stroke-width: 1; }
-.chart.net .line { fill: none; stroke: var(--c-primary); stroke-width: 2.5; stroke-linejoin: round; }
-.chart.net .dot { fill: var(--c-primary); stroke: var(--c-bg); stroke-width: 2; }
-.chart.net .val { fill: var(--c-ink); font-weight: 700; }
+/* İnce çubuklar */
 .mbar { display: block; height: 6px; border-radius: var(--r-pill); background: var(--c-sunk); overflow: hidden; margin-top: 6px; }
 .mbar i { display: block; height: 100%; background: var(--c-primary); border-radius: inherit; }
 /* Cevap girme satırları */
@@ -387,7 +383,12 @@ html.focus .player { bottom: calc(8px + env(safe-area-inset-bottom)); }
 .abtn.wide { font-size: var(--t-sm); }
 .abtn[aria-pressed="true"] { background: var(--c-primary); border-color: var(--c-primary); color: var(--c-primary-ink); }
 .mine { margin: 0 0 var(--s-2) 2.6em; }
-.osr select { margin-top: var(--s-2); }
 .tests { list-style: none; margin: 0; padding: 0; }
 .tests > li { border-top: 1px solid var(--c-line); padding: var(--s-2) 0; }
 .tests .btn { margin-left: 24px; }
+
+/* Telefonda sayfa yana kaymaz ve yaylanmaz; yalnız yana kaydırılan şeritler kendi içinde kayar. Yakınlaştırma açık kalır. */
+html { overflow-x: hidden; overflow-x: clip; overscroll-behavior-x: none; }
+body { overscroll-behavior-x: none; }
+.seg, .toc, .scroll { overscroll-behavior-x: contain; }
+button, a, summary, label { touch-action: manipulation; }
