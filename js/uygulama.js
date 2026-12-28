@@ -728,7 +728,7 @@ async function yukleYedek(m) {
 }
 
 /* ---------- Açılış */
-const SURUM = '24';
+const SURUM = '25';
 let yeniSurum = false;
 /* Yer ekranındayken ve bir şey yazılmıyorken dışarıdan gelen değişiklik ekrana yansır */
 const yenile = async () => { await yolOku(); gorunum(); if (A && cizili && !kagit.open && !P?.c && !/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName) && /^(bugun|sorular|defter|ayarlar|acilis|s[1-4]-.*)$/.test(bu().h)) { if (bu().h === 'acilis' && S.basladi) { M = [{ h: 'bugun' }]; history.replaceState({ d: 0 }, '', '#bugun'); } ciz(true); } };
