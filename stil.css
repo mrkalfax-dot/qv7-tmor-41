@@ -315,3 +315,18 @@ body.dinliyor #alt{visibility:hidden}.okunuyor{background:var(--ince);box-shadow
 
 /* Ana ekrandan açılınca telefonun durum satırı içeriğin üstüne binmez */
 body::before{content:"";position:fixed;inset:0 0 auto;height:var(--us);background:var(--alan);z-index:45;pointer-events:none}:root[data-tema=murdum] body::before{background:var(--vurgu)}
+
+/* Şu an ne yapayım sayfaları */
+.durum1 section{margin-top:2em}.durum1 section:first-child{margin-top:0}.durum1 h2{margin-top:0}
+.d-acil{background:var(--yanlis-z);margin-inline:calc(var(--k)*-1);padding:18px var(--k) 8px;border-left:5px solid var(--yanlis)}.d-acil h2{color:var(--yanlis)}
+.d-dg{font-size:.93em;color:var(--soluk)}.d-dg h2{font-size:1.15em}
+.yapma{list-style:none;padding:0!important}.yapma li{display:flex;gap:10px}.yapma .i{color:var(--yanlis);margin-top:.2em}
+.geldin{animation:geldin 2.4s ease-out}@keyframes geldin{0%,60%{background:var(--ince);box-shadow:0 0 0 10px var(--ince)}}
+/* Arama */
+.cip{display:flex;gap:8px;overflow-x:auto;margin:0 calc(var(--k)*-1) 20px;padding:2px var(--k);scrollbar-width:none;touch-action:pan-x pan-y}.cip::-webkit-scrollbar{display:none}
+.cip button{flex:none;min-height:44px;padding:8px 15px;border:1.5px solid var(--cizgi);border-radius:var(--dugme);background:none;font-size:.95rem;font-weight:500}
+.cip [aria-pressed=true]{background:var(--alan);border-color:var(--bag);color:var(--alan-y)}
+.dizi .s .tur2{color:var(--bag);font-weight:600;font-size:.88rem;margin:0 0 2px}.pz b{display:inline!important}
+mark{background:none;color:var(--yazi);font-weight:700;text-decoration:underline;text-decoration-color:var(--vurgu);text-decoration-thickness:2px;text-underline-offset:3px}
+@media(min-width:700px){.d-acil{margin-inline:0;border-radius:var(--yv)}}
+#b-kaynak li a{display:block;padding:11px 0}

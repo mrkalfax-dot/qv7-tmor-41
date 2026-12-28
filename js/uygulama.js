@@ -7,6 +7,7 @@ import { topicPDF, fileName } from './lib/pdf.js';
 import { prepareSave, saveFile } from './lib/save.js';
 import { sesVar, sesAc, sesKapat } from './ses.js';
 import { yer } from './logo.js';
+import { kur, sozler, kat as katA } from './arama.js';
 /* Özel eğitim öğrenme uygulaması, arayüz
    Tek fikir: her şey sınıftan gelen bir soruyla başlar, sınıfta denenen bir adımla biter.
    veri/ana.json: harita, yöntemler, vakalar. veri/<soru>.json: o sorunun konuları ve test soruları. */
@@ -90,14 +91,14 @@ function konudanSonra(tid) {
    yenisi eskisinin yerine geçer; geri hep bir öncekine, adı söylenen yere götürür. */
 let M = [], levha = false; const bu = () => M.at(-1) || { h: 'bugun' };
 const parca = h => { const m = String(h).match(/^([a-z0-9]+)-(.+)$/); return m ? [m[1], m[2]] : [h, '']; };
-const EVRE = { s1: 'a', k: 'a', s2: 'y', y: 'y', l: 'y', sec: 'y', s3: 'c', v: 'c', a: 'c', p: 'c', pk: 'c', s4: 'd', nasil: 'd', sonra: 'd' };
-const SAYFA = { a: 's1', y: 's2', c: 's3', d: 's4' }, evreMi = h => /^s[1-4]-/.test(h), ogeMi = h => /^(k|y|l|v|a|p|pk|nasil|sonra)-/.test(h);
+const EVRE = { s1: 'a', k: 'a', o: 'a', s2: 'y', y: 'y', l: 'y', sec: 'y', s3: 'c', v: 'c', a: 'c', p: 'c', pk: 'c', s4: 'd', nasil: 'd', sonra: 'd' };
+const SAYFA = { a: 's1', y: 's2', c: 's3', d: 's4' }, evreMi = h => /^s[1-4]-/.test(h), ogeMi = h => /^(k|o|y|l|v|a|p|pk|nasil|sonra)-/.test(h);
 const evreAd = k => EV[k] + ' aşaması';
 function yerAd(h) {
   const [r, p] = parca(h); if (evreMi(h)) return evreAd(EVRE[r]);
-  return { k: () => A.topics[p].t, y: () => A.M[p].name, v: () => A.V[p].title, a: () => A.work[p].title, l: () => A.L[p].title, p: () => 'Kendini yokla', pk: () => 'Kendini yokla', nasil: () => 'Nasıl gitti?', sonra: () => 'Denemenin sonucu' }[r]?.() || { acilis: 'Açılış', bugun: 'Bugün', sorular: 'Sorular', defter: 'Defterim', ara: 'Arama', tekrar: 'Tekrar', ayarlar: 'Ayarlar', yeniden: 'Yeniden sorulanlar', dogrulanacak: 'Doğrulanacak ayrıntılar', hatalar: 'Bildirdiğin hatalar', sec: 'Yöntem seç', yontemler: 'Yöntemler', vakalar: 'Vakalar', atolyeler: 'Atölyeler', listeler: 'Kontrol listeleri', ilk30: 'İlk otuz gün', terimler: 'Terimler', braille: 'Braille yazıcı', dersler: 'Dersler' }[r] || 'Bugün';
+  return { o: () => A.D[p][3], k: () => A.topics[p].t, y: () => A.M[p].name, v: () => A.V[p].title, a: () => A.work[p].title, l: () => A.L[p].title, p: () => 'Kendini yokla', pk: () => 'Kendini yokla', nasil: () => 'Nasıl gitti?', sonra: () => 'Denemenin sonucu' }[r]?.() || { acilis: 'Açılış', bugun: 'Bugün', sorular: 'Sorular', defter: 'Defterim', ara: 'Arama', tekrar: 'Tekrar', ayarlar: 'Ayarlar', yeniden: 'Yeniden sorulanlar', dogrulanacak: 'Doğrulanacak ayrıntılar', hatalar: 'Bildirdiğin hatalar', durumlar: 'Şu an ne yapayım', aranan: 'Bulamadığın aramalar', sec: 'Yöntem seç', yontemler: 'Yöntemler', vakalar: 'Vakalar', atolyeler: 'Atölyeler', listeler: 'Kontrol listeleri', ilk30: 'İlk otuz gün', terimler: 'Terimler', braille: 'Braille yazıcı', dersler: 'Dersler' }[r] || 'Bugün';
 }
-const ogeSoru = (h, tercih) => { const [r, p] = parca(h); if (evreMi(h) || /^(p|nasil|sonra)$/.test(r)) return p; const f = { k: q => q.t.includes(p), pk: q => q.t.includes(p), y: q => q.m.includes(p), v: q => q.v.includes(p), a: q => q.w.includes(p), l: q => q.c.includes(p) }[r]; if (!f) return null; return [tercih, S.aktif].find(i => i && f(Q[i])) || A.qs.find(f).id; };
+const ogeSoru = (h, tercih) => { const [r, p] = parca(h); if (evreMi(h) || /^(p|nasil|sonra)$/.test(r)) return p; const f = { o: q => A.D[p][1] === q.id, k: q => q.t.includes(p), pk: q => q.t.includes(p), y: q => q.m.includes(p), v: q => q.v.includes(p), a: q => q.w.includes(p), l: q => q.c.includes(p) }[r]; if (!f) return null; return [tercih, S.aktif].find(i => i && f(Q[i])) || A.qs.find(f).id; };
 /* Bir hedefe gidince yolun yeni hâli. ana: sıradaki adım ya da evre düğmesi. */
 function yol(h, ana) {
   const on = M.filter(x => !x.q), ev = M.find(x => x.q && evreMi(x.h)), oge = M.find(x => x.q && !evreMi(x.h) && !x.yan), sq = (ev || oge)?.q;
@@ -205,7 +206,7 @@ E.bugun = () => {
     yer: 'bugun', html: `<section class="alan"><div class="ic">${ust('', 'Bugün')}<p style="margin:0 0 6px">Bu haftanın sorusu</p><h1><a href="#s1-${q.id}" style="text-decoration:none">${e(q.q)}</a></h1>${cizgi(q, null)}
     <a class="d ana tam" style="margin-top:22px;justify-content:space-between;text-align:left;border-radius:var(--yv);min-height:66px" href="#${a.u}" ${burada ? 'data-devam' : ''}><span><small style="display:block;font-weight:500">${e(a.k)}</small>${e(a.b)}</span>${ik('ileri')}</a></div></section>
     ${y && !burada ? `<section class="kat"><div class="ic"><h2>Kaldığın yer</h2><ul class="dizi"><li><a class="s" href="#${y.h}" data-devam><span><b>${e(Q[y.q].q)}</b><small>${e(yerSoz(y))}${evreMi(y.h) ? '' : ' ' + e(yerAd(y.h))}</small></span>${ik('ileri')}</a></li></ul></div></section>` : ''}
-    <section class="kat"><div class="ic"><a class="sor" href="#ara">${ik('ara')}<span>Sınıfta başka bir şey mi oldu?</span></a></div></section>
+    <section class="kat"><div class="ic"><a class="sor" href="#ara">${ik('ara')}<span>Sınıfta başka bir şey mi oldu?</span></a><a class="lnk" href="#durumlar">Şu an ne yapayım? Durumlara göz at</a></div></section>
     ${acik.length ? `<section class="kat"><div class="ic"><h2>Sınıfta deniyorsun</h2><ul class="dizi">${acik.map(d => satir('nasil-' + d.s, d.ne, `${Q[d.s].q} ${tarih(d.t)} seçtin.`)).join('')}</ul></div></section>` : ''}
     <section class="kat"><div class="ic"><h2>Unutmadan</h2>${tk ? `<p>${tk} kart seni bekliyor. ${tk > 12 ? 'On ikişer on ikişer gelir, bir tur üç dört dakika.' : 'Üç dört dakika sürer.'}</p>` : bos ? '<p>İlk konunu okuyunca kartları ertesi gün burada seni bekler.</p>' : `<p>Bugünlük tekrar bitti. ${sonrakiTekrar()}</p>`}${tk || ys ? `<div class="sira" style="margin-top:4px">${tk ? '<a class="d" href="#tekrar">Tekrara başla</a>' : ''}${ys ? `<a class="d" href="#yeniden">${ys} soruya yeniden bak</a>` : ''}</div>` : ''}</div></section>
     ${sira.length ? `<section class="kat"><div class="ic"><h2>Sırada bekleyen sorular</h2><ul class="dizi">${sira.map(x => soruSatir(Q[x])).join('')}</ul></div></section>` : ''}${uyari()}`
@@ -216,7 +217,7 @@ E.sorular = () => ({
   yer: 'sorular', html: `<section class="alan"><div class="ic">${ust('', 'Sorular')}<h1>Aradığın şey bir ders adı değil, bir soru</h1><p class="can">${gorunen().length} soru, ${A.areas.length} alan. Her alanda sorular temelden ileriye dizili.</p><a class="sor" style="margin-top:20px" href="#ara">${ik('ara')}<span>Sınıfında olanı yaz</span></a></div></section>
   <section class="kat" style="padding-top:8px"><div class="ic"><ul class="alanlar">${A.areas.map(acAlan).join('')}</ul></div></section>
   <section class="kat"><div class="ic"><h2>Elinin altında</h2><p class="soluk">Bir soruya bağlı kalmadan açabileceğin araçlar.</p><div class="arac">
-  ${[['sec', 'Yöntem seç', 'Üç cevapla sana uygun yöntem'], ['yontemler', 'Yöntemler', '24 yöntem, uygulama basamakları'], ['vakalar', 'Vakalar', '20 olay, karar senin'], ['atolyeler', 'Atölyeler', 'Amaç, kayıt ve grafik çalış'], ['listeler', 'Kontrol listeleri', 'Ders, toplantı ve görüşme öncesi'], ['ilk30', 'İlk otuz gün', 'Yeni sınıfta gün gün'], ['terimler', 'Terimler', 'Anlamı ve geçtiği konu'], ['braille', 'Braille yazıcı', 'Yaz, hücreleri gör'], ['dersler', 'Ders adıyla bul', '53 dersin yeni yeri']].map(([u, b, k]) => `<a href="#${u}"><b>${b}</b><span>${k}</span></a>`).join('')}</div></div></section>`
+  ${[['durumlar', 'Şu an ne yapayım', `${A.say.o} durum, ilk adım ve plan`], ['sec', 'Yöntem seç', 'Üç cevapla sana uygun yöntem'], ['yontemler', 'Yöntemler', '24 yöntem, uygulama basamakları'], ['vakalar', 'Vakalar', '20 olay, karar senin'], ['atolyeler', 'Atölyeler', 'Amaç, kayıt ve grafik çalış'], ['listeler', 'Kontrol listeleri', 'Ders, toplantı ve görüşme öncesi'], ['ilk30', 'İlk otuz gün', 'Yeni sınıfta gün gün'], ['terimler', 'Terimler', 'Anlamı ve geçtiği konu'], ['braille', 'Braille yazıcı', 'Yaz, hücreleri gör'], ['dersler', 'Ders adıyla bul', '53 dersin yeni yeri']].map(([u, b, k]) => `<a href="#${u}"><b>${b}</b><span>${k}</span></a>`).join('')}</div></div></section>`
 });
 const soruUst = (q, k) => { const u = durum(q), n = q.t.length; return `<section class="alan"><div class="ic">${ust()}<h1 class="orta">${e(q.q)}</h1><p class="can">${{ a: `Anla aşaması. ${n > 1 ? `${n} konu var, ${u.okunan ? u.okunan + ' tanesini okudun' : 'henüz okumadın'}` : u.okunan ? 'Tek konusunu okudun' : 'Tek konu var'}.`, y: 'Yöntem aşaması. Ne yapacağını seç.', c: 'Çalış aşaması. Sınıftan önce burada dene.', d: 'Dene, son aşama. Küçük bir adım seç.' }[k]}</p></div></section>`; };
 const sonra = (q, u) => { if (bu().yan) return donDugme(); const s = siradaki(q); return s.u === u ? '' : adimDugme(s); };
@@ -225,7 +226,7 @@ E.s1 = async id => {
   return {
     say: q.t.length > 1 ? `${durum(q).okunan}/${q.t.length}` : '', html: `${soruUst(q, 'a')}<section class="kat"><div class="ic"><h2>Kısa cevap</h2><p class="buyuk">${e(t0.essence)}</p><p>${e(t0.summary)}</p>
     ${bu ? '<p class="soluk kucuk">Bu, haftanın sorusu.</p>' : `<div class="sira"><button class="d" data-aktif="${id}">Bu haftanın sorusu yap</button>${S.sira.includes(id) ? '' : `<button class="d" data-sira="${id}">Sıraya al</button>`}</div>`}</div></section>
-    <section class="kat"><div class="ic"><h2>Derinine in</h2><p class="soluk">${q.t.length > 1 ? 'Bu sırayla okursan her konu bir sonrakini açar.' : 'Bu sorunun tek ama uzun bir konusu var.'}</p><ul class="dizi">${q.t.map(t => { const m = A.topics[t]; return satir('k-' + t, m.t, `${m.g}. ${m.d} dakika`, durumIm(okundu(t))); }).join('')}</ul></div></section>
+    ${durumBag(id)}<section class="kat"><div class="ic"><h2>Derinine in</h2><p class="soluk">${q.t.length > 1 ? 'Bu sırayla okursan her konu bir sonrakini açar.' : 'Bu sorunun tek ama uzun bir konusu var.'}</p><ul class="dizi">${q.t.map(t => { const m = A.topics[t]; return satir('k-' + t, m.t, `${m.g}. ${m.d} dakika`, durumIm(okundu(t))); }).join('')}</ul></div></section>
     <section class="serit"><div class="ic"><h2>Buradan nereye varırsın</h2><p class="buyuk">${e(q.can)}</p></div></section>
     <section class="kat"><div class="ic"><h2>Yakınındaki sorular</h2><ul class="dizi">${q.n.filter(n => !gizliMi(n)).map(n => soruSatir(Q[n])).join('')}</ul><button class="lnk soluk" data-gizle="${id}">Bu soru bana gerekmiyor, gizle</button></div></section>`, alt: sonra(q)
   };
@@ -424,26 +425,65 @@ E.defter = () => {
     <section class="kat"><div class="ic"><h2>Alanların</h2><p class="soluk">Her nokta bir soru. Okudukça, alıştırdıkça ve denedikçe yükselir; en üstte yerleşmiş olanlar var.</p><ul class="gel">${A.areas.map(a => { const l = qs.filter(([q]) => q.a === a.id && !gizliMi(q.id)), n = l.length; if (!n) return ''; const x = i => (i + .5) * 100 / n, y = d => 98.5 - d * 24.6, b = l.filter(([, u]) => u.duzey).length; return `<li><a href="#sorular" data-ac="${a.id}"><span class="bs"><b>${e(a.t)}</b><span>${b ? `${n} sorudan ${b}` : `${n} soru bekliyor`}</span></span><span class="plan1" style="display:block" aria-hidden="true">${l.map(([, u], i) => `<i class="${u.duzey ? 'v' : ''}" style="left:${x(i)}%;top:${y(u.duzey)}%"></i>${u.duzey ? `<u style="left:${x(i)}%;top:${y(u.duzey)}%"></u>` : ''}`).join('')}</span></a></li>`; }).join('')}</ul></div></section>
     <section class="kat"><div class="ic"><h2>Denemelerin</h2>${dn.length ? dn.map(d => kayitH(d).replace('</div>', `<a class="lnk" href="#s4-${d.s}">${e(Q[d.s].q)}</a></div>`)).join('') : '<p class="soluk">Henüz deneme yok.</p>'}</div></section>
     ${nt.length ? `<section class="kat"><div class="ic"><h2>Notların</h2><ul class="dizi">${nt.map(n => satir('k-' + n.id.slice(4), n.text, A.topics[n.id.slice(4)].t)).join('')}</ul></div></section>` : ''}
-    <section class="kat"><div class="ic"><h2>Kayıtların</h2><ul class="dizi">${satir('ayarlar', 'Ayarlar ve yedek', cloud.phase === 'tamam' ? 'Kayıtların hesabında da duruyor' : 'Yedek al, görünümü değiştir')}${satir('dogrulanacak', 'Doğrulanacak ayrıntılar', `${A.say.dg} ayrıntı, resmî işte kullanmadan önce bak`)}${satir('hatalar', 'Bildirdiğin hatalar', '')}</ul></div></section>`
+    <section class="kat"><div class="ic"><h2>Kayıtların</h2><ul class="dizi">${satir('ayarlar', 'Ayarlar ve yedek', cloud.phase === 'tamam' ? 'Kayıtların hesabında da duruyor' : 'Yedek al, görünümü değiştir')}${satir('dogrulanacak', 'Doğrulanacak ayrıntılar', `${A.say.dg} ayrıntı, resmî işte kullanmadan önce bak`)}${satir('hatalar', 'Bildirdiğin hatalar', '')}${satir('aranan', 'Bulamadığın aramalar', kacList().length ? kacList().length + ' arama' : '')}</ul></div></section>`
   };
 };
 
-/* Arama: önce soru, sonra ötekiler */
-let ARA = ''; let dizin = null;
-function ara(s) {
-  dizin ??= [...A.qs.map(q => ({ g: 'Sorular', b: q.q, k: q.can, u: 's1-' + q.id, s: q.id, z: [kat(q.q), kat(q.k), kat(q.can + ' ' + q.t.map(t => A.topics[t].t).join(' '))] })), ...A.methods.map(m => ({ g: 'Yöntemler', b: m.name, k: m.when || m.sum, u: 'y-' + m.id, z: [kat(m.name), '', kat(m.sum)] })), ...Object.entries(A.topics).map(([i, t]) => ({ g: 'Konular', b: t.t, k: Q[t.h].q, u: 'k-' + i, s: t.h, z: [kat(t.t), kat(t.k.join(' ')), kat(t.e)] })), ...A.cases.map(v => ({ g: 'Vakalar', b: v.title, k: v.student, u: 'v-' + v.id, z: [kat(v.title), kat(v.area), kat(v.student)] })), ...A.lists.map(l => ({ g: 'Kontrol listeleri', b: l.title, k: '', u: 'l-' + l.id, z: [kat(l.title), '', ''] })), ...Object.entries(A.work).map(([i, w]) => ({ g: 'Atölyeler', b: w.title, k: '', u: 'a-' + i, z: [kat(w.title), '', kat(w.intro)] }))].map(x => ({ ...x, z: x.z.map(y => y.split(' ')) }));
-  const AT = new Set('ve bir bu cok icin ne nasil ama ile de da mi mu diye gibi ben sen o hic'.split(' '));
-  const k = kat(s).split(' ').filter(x => x.length > 1 && !AT.has(x)); if (!k.length) return [];
-  /* Türkçe ekler için: sözcüğün ilk harfleri ortaksa eşleşir */
-  const es = (a, b) => { if (a === b) return 1; let i = 0; while (i < a.length && a[i] === b[i]) i++; return i === a.length ? .9 : i >= 4 && i >= Math.min(a.length, b.length) * .6 ? .7 : i === b.length && i >= 4 ? .7 : 0; };
-  return dizin.filter(x => !gizliMi(x.s)).map(x => { let p = 0, v = 0; for (const a of k) { let e1 = 0; x.z.forEach((z, i) => { for (const b of z) { const m = es(a, b) * [3, 2.6, 1][i]; if (m > e1) e1 = m; } }); if (e1) v++; p += e1; } return { ...x, p: p * (v / k.length) }; }).filter(x => x.p > .8).sort((a, b) => b.p - a.p);
-}
-const araSonuc = () => {
-  if (!ARA.trim()) return `<h2>Son günlerde sınıfta</h2><ul class="dizi">${DURUMLAR.map(([i, t]) => satir('s1-' + i, t, Q[i].q)).join('')}</ul>`;
-  const s = ara(ARA); if (!s.length) return `<h2>Bununla eşleşen bir şey bulamadım</h2><p>Davranışı ya da dersi tek sözcükle yazmayı dene: vuruyor, okuma, veli, tuvalet.</p><a class="d" href="#sorular">Alanlara göz at</a>`;
-  return ['Sorular', 'Yöntemler', 'Konular', 'Vakalar', 'Atölyeler', 'Kontrol listeleri'].map(g => { const l = s.filter(x => x.g === g).slice(0, { Sorular: 5, Konular: 6 }[g] || 3); return l.length ? `<h2 style="margin-top:26px">${g === 'Sorular' ? 'Şu sorulardan biri olabilir' : g}</h2><ul class="dizi">${l.map(x => satir(x.u, x.b, x.k)).join('')}</ul>` : ''; }).join('');
+/* Şu an ne yapayım: tek sayfada güvenlik, eleme, kayıt, neden ve öğretim */
+let DUR = null; const durumYukle = () => DUR ??= fetch('veri/durum.json').then(r => { if (!r.ok) throw Error('durum'); return r.json(); }).then(d => { d.m = Object.fromEntries(d.o.map(x => [x.id, x])); return DUR.d = d; }).catch(h => { DUR = null; throw h; });
+const durumBag = q => { const l = A.dl.filter(x => x[1] === q); return l.length ? `<section class="kat"><div class="ic"><h2>Şu an oluyorsa</h2><ul class="dizi">${l.map(x => satir('o-' + x[0], x[3])).join('')}</ul></div></section>` : ''; };
+const bagSatir = b => { const [t, i] = parca(b); return { o: () => satir(b, A.D[i][3], 'Şu an ne yapayım'), k: () => satir(b, A.topics[i].t, 'Konu'), y: () => satir(b, A.M[i].name, 'Yöntem'), v: () => satir(b, A.V[i].title, 'Vaka'), l: () => satir(b, A.L[i].title, 'Kontrol listesi'), s1: () => satir(b, Q[i].q, 'Soru') }[t]?.() || ''; };
+E.o = async id => {
+  const D = await durumYukle(), o = D.m[id], q = Q[o.q], yan = bu().yan, k = o.k, ad = D.ad, li = l => l.map(x => `<li>${e(x)}</li>`).join('');
+  const bol = E.k.bol = Object.keys(ad).filter(x => k[x]).map(x => [x, ad[x]]); E.k.t = { verify: k.dg || [] };
+  const G = { simdi: l => `<ol>${li(l)}</ol>`, neden: l => l.map(([a, b, c]) => `<div class="cift"><b>${e(a)}</b><p class="soluk">${e(b)}</p><p>${e(c)}</p></div>`).join(''), ogret: l => `<ul class="dizi" style="padding:0">${l.map(x => `<li class="dene" style="margin:0"><p>${e(x)}</p><div><button class="lnk" data-dene="${q.id}" data-ne="${e(x)}">Bu hafta bunu dene</button></div></li>`).join('')}</ul>`, yapma: l => `<ul class="yapma">${l.map(x => `<li>${ik('carpi')}<span>${e(x)}</span></li>`).join('')}</ul>` };
+  return { html: `<section class="alan"><div class="ic">${ust('s1-' + q.id, q.q)}<h1 class="orta">${e(o.b)}</h1><p class="can">${e(o.z)}</p><div class="sira" style="margin-top:12px;gap:0 22px"><button class="lnk" data-bolumler>Bu sayfada</button>${sesVar() ? '<button class="lnk" data-dinle>Dinle</button>' : ''}<button class="lnk" data-yazi>Yazı</button></div></div></section>
+    <article class="kat oku durum1">${bol.map(([x, a]) => `<section id="b-${x}" class="d-${x}${x === 'simdi' ? ' blok adim' : ''}"><h2>${e(a)}</h2>${(G[x] || (l => `<ul>${li(l)}</ul>`))(k[x])}</section>`).join('')}
+    ${k.bag ? `<section><h2>Derinine inmek için</h2><ul class="dizi" style="padding:0">${k.bag.map(bagSatir).join('')}</ul></section>` : ''}
+    <section id="b-kaynak" data-sesyok><h2>Kaynaklar</h2>${k.kay ? `<ul class="kucuk">${k.kay.map(x => `<li><a href="${e(D.kay[x][1])}" target="_blank" rel="noopener noreferrer">${e(D.kay[x][0])}</a></li>`).join('')}</ul><p class="kucuk soluk">Yabancı kaynaklar Türkiye’deki okul düzenine uyarlandı. Okulunun planı ve hekimin sözü önce gelir.</p>` : '<p class="kucuk">Bu sayfa uygulamadaki konulardan derlendi; kaynakları o konuların sonunda.</p>'}<button class="lnk" data-hata="o-${id}">Bu sayfada bir hata var</button></section></article>`, alt: yan ? donDugme() : sonra(q) };
 };
-E.ara = () => ({ html: `<section class="alan"><div class="ic">${ust('bugun', '', 1)}<label for="arakutu"><h1 class="orta">Ne oldu, ne arıyorsun?</h1></label><input type="search" id="arakutu" style="margin-top:14px" value="${e(ARA)}" placeholder="Kendi sözlerinle yaz" autocomplete="off" enterkeyhint="search"></div></section><section class="kat"><div class="ic" id="arasonuc" aria-live="polite">${araSonuc()}</div></section>`, odak: '#arakutu' });
+E.durumlar = () => arac('Şu an ne yapayım?', 'Sınıfta olanı bul; ilk adım, elenecekler ve plan tek sayfada.', `<a class="sor" href="#ara">${ik('ara')}<span>Kendi sözlerinle ara</span></a>${A.kat.map(([i, a]) => { const l = A.dl.filter(x => x[2] === i); return l.length ? `<h2 style="margin-top:30px">${e(a)}</h2><ul class="dizi">${l.map(x => satir('o-' + x[0], x[3])).join('')}</ul>` : ''; }).join('')}`);
+
+/* Arama: bütün metnin içine bakar, geçtiği yeri gösterir ve orada açar */
+let ARA = '', ARATUR = '', motor = null, sonAra = null, araNo = 0, kacZ = 0;
+const motorYukle = () => motor ??= Promise.all([fetch('veri/arama.json').then(r => { if (!r.ok) throw Error('arama'); return r.json(); }).then(kur), durumYukle()]).then(([f]) => motor.f = f).catch(h => { motor = null; throw h; });
+const TUR1 = { o: 'Şu an ne yapayım', s1: 'Soru', k: 'Konu', y: 'Yöntem', v: 'Vaka', l: 'Kontrol listesi', a: 'Atölye' };
+const TURLER = [['', 'Tümü'], ['o', 'Şimdi ne yap'], ['s1', 'Sorular'], ['k', 'Konular'], ['y', 'Yöntemler'], ['v', 'Vakalar']];
+const kacList = () => { try { return JSON.parse(localStorage.getItem('oe-bulunamayan') || '[]'); } catch { return []; } };
+function kacir(s) { s = s.trim().slice(0, 120); if (s.length < 4) return; try { const l = kacList().filter(x => katA(x.s) !== katA(s)); l.push({ s, t: Date.now() }); localStorage.setItem('oe-bulunamayan', JSON.stringify(l.slice(-100))); } catch { } }
+const altBilgi = x => ({ o: () => A.D[x.id][4], s1: () => Q[x.id].can, k: () => A.topics[x.id].e, y: () => A.M[x.id].when || A.M[x.id].sum, v: () => A.V[x.id].student, l: () => '', a: () => A.work[x.id].intro })[x.t]();
+function araSonuc() {
+  if (!ARA.trim()) return `<h2>Son günlerde sınıfta</h2><ul class="dizi">${DURUMLAR.map(([i, t]) => satir('s1-' + i, t, Q[i].q)).join('')}</ul><a class="lnk" href="#durumlar">Durumlara göre göz at</a>`;
+  if (!motor?.f) { motorYukle().then(() => araYaz(), () => { const k = $('#arasonuc'); if (k) k.innerHTML = '<h2>Arama açılamadı</h2><p>Bağlantını kontrol edip yeniden dene.</p><button class="d" data-tazele>Yeniden dene</button>'; }); return '<p class="soluk">Kütüphane açılıyor…</p>'; }
+  const r = sonAra = motor.f(ARA, ARATUR); r.l = r.l.filter(x => !gizliMi(x.t === 's1' ? x.id : x.t === 'k' ? A.topics[x.id].h : x.t === 'o' ? A.D[x.id][1] : '')); r.no = ++araNo;
+  const iyi = r.iyi && r.l.length, esik = iyi ? r.l[0].p * .42 : 0, l = r.l.filter(x => x.p > esik).slice(0, ARATUR ? 20 : 10); r.goster = l;
+  clearTimeout(kacZ); if (!iyi && !ARATUR && sozler(ARA).length) { const s = ARA; kacZ = setTimeout(() => { if (ARA === s) kacir(s); }, 2500); }
+  const cip = `<div class="cip" role="group" aria-label="Türe göre daralt">${TURLER.map(([k, a]) => `<button data-atur="${k}" aria-pressed="${k === ARATUR}">${a}</button>`).join('')}</div>`;
+  if (!l.length) return cip + `<h2>${ARATUR ? 'Bu türde bir şey yok' : 'Bunu bulamadım'}</h2><p>${ARATUR ? 'Tümü’ne dönersen öteki türlere de bakarım.' : 'Davranışı ya da dersi başka bir sözle yazmayı dene. Aradığını bu cihazda not ettim; Defterim’de görebilirsin.'}</p><a class="d" href="#durumlar">Durumlara göre göz at</a>`;
+  setTimeout(() => parcaYaz(r), 0);
+  return cip + `<h2>${iyi ? 'En yakını' : 'Tam karşılığını bulamadım, en yakınları'}</h2><ul class="dizi sonuc1">${l.map((x, i) => `<li><a class="s" href="#${x.t}-${x.id}" data-as="${x.par?.[1] || ''}"><span><small class="tur2">${TUR1[x.t]}</small><b>${e(x.b)}</b><small class="pz" id="pz-${i}">${e(kirp(altBilgi(x), 130))}</small></span>${ik('ileri')}</a></li>${iyi && !i && l.length > 1 ? '</ul><h2 style="margin-top:26px">Bunlar da ilgili olabilir</h2><ul class="dizi sonuc1">' : ''}`).join('')}</ul><button class="lnk soluk" data-kacti>Aradığım bunların arasında yok</button>`;
+}
+const kirp = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, s.lastIndexOf(' ', n)) + '…' : s; };
+let aZ = 0; const araYaz = () => { const k = $('#arasonuc'); if (k) k.innerHTML = araSonuc(); };
+/* Geçtiği yer: eşleşen cümle, eşleşen sözler koyu */
+function vurgula(metin1, r) {
+  const ks = new Set(r.q.flatMap(t => [...t.m || []].filter(([, w]) => w > .54).map(([i]) => i))), say = t => { let n = 0; for (const x of sozler(t)) if (r.kok.has(x.k)) n++; return n; }; void ks;
+  let en = null, p = 0; for (const c of String(metin1).split(/(?<=[.!?:;])\s+|\n+/)) { const n = say(c); if (n > p) { p = n; en = c; } } if (!en) return '';
+  const soz1 = en.replace(/^[-\d.) ]+/, '').split(/(\s+)/); let ilk = soz1.findIndex(w => say(w)); const bas = Math.max(0, ilk - 16); return (bas ? '…' : '') + soz1.slice(bas, bas + 52).map(w => /\S/.test(w) && say(w) ? `<mark>${e(w)}</mark>` : e(w)).join('') + (soz1.length > bas + 52 ? '…' : '');
+}
+async function parcaYaz(r) {
+  r.kok = motor.f.kokler(r.q);
+  await Promise.all(r.goster.map(async (x, i) => {
+    try {
+      const c = x.par?.[1]; let m = '', h = x.par?.[2];
+      if (x.t === 'k' && c) { const t = await loadTopic(x.id); m = c === 'oz' ? t.essence + ' ' + t.summary : c[0] === 'b' ? t.body[+c.slice(1)]?.t : { sinif: t.classroom, karsi: t.examples.map(y => y.good + '. ' + y.bad + '. ' + y.why).join(' '), karisan: t.confused.map(y => y.diff).join(' '), derin: t.deep, yarin: t.tomorrow.join(' ') }[c]; if (c === 'oz') h = ''; }
+      else if (x.t === 'o' && c) { const o = DUR.d.m[x.id]; m = (o.k[c] || []).map(y => Array.isArray(y) ? y.join(' ') : y).join('\n'); }
+      const el = $('#pz-' + i); if (r.no !== araNo || !el || !m) return; const v = vurgula(m, r); if (v) el.innerHTML = (h ? `<b>${e(h)}:</b> ` : '') + v;
+    } catch { }
+  }));
+}
+E.ara = () => { motorYukle().catch(() => { }); return { html: `<section class="alan"><div class="ic">${ust('bugun', '', 1)}<label for="arakutu"><h1 class="orta">Ne oldu, ne arıyorsun?</h1></label><input type="search" id="arakutu" style="margin-top:14px" value="${e(ARA)}" placeholder="Kendi sözlerinle yaz" autocomplete="off" enterkeyhint="search"></div></section><section class="kat"><div class="ic" id="arasonuc">${araSonuc()}</div></section>`, odak: '#arakutu' }; };
+E.aranan = () => { const l = kacList().reverse(); return arac('Bulamadığın aramalar', l.length ? 'Bu liste yalnız bu cihazda. Kopyalayıp Claude’a yapıştırırsan eksik sayfayı ekleyebilir.' : 'Aradığın bir şey çıkmazsa burada birikir.', l.length ? `<button class="d koyu" data-kackop>Listeyi kopyala</button><ul class="dizi" style="margin-top:14px">${l.map(x => `<li><button class="s" data-yineara="${e(x.s)}"><span><b>${e(x.s)}</b><small>${tarih(x.t)}. Dokun, yeniden ara</small></span>${ik('ileri')}</button></li>`).join('')}</ul><button class="lnk" data-kacsil>Listeyi temizle</button>` : ''); };
 
 /* Araçlar */
 const arac = (b, k, ic) => ({ html: `<section class="alan"><div class="ic">${ust('sorular', 'Sorular')}<h1>${b}</h1><p class="can">${k}</p></div></section><section class="kat"><div class="ic">${ic}</div></section>` });
@@ -491,8 +531,9 @@ E.hatalar = async () => { const { list } = await getKV('hatalar', { list: [] });
 
 /* ---------- Çizim */
 let sira1 = 0;
-function gecerli(r, p) { return E[r] && !! ({ s1: Q, s2: Q, s3: Q, s4: Q, p: Q, nasil: Q, sonra: Q, k: A.topics, pk: A.topics, y: A.M, v: A.V, a: A.work, l: A.L }[r] || { '': 1 })[p]; }
+function gecerli(r, p) { return E[r] && !! ({ o: A.D, s1: Q, s2: Q, s3: Q, s4: Q, p: Q, nasil: Q, sonra: Q, k: A.topics, pk: A.topics, y: A.M, v: A.V, a: A.work, l: A.L }[r] || { '': 1 })[p]; }
 /* Çift dokunuş korunur: ekran değişirken ya da yeni açılmışken ilerleten düğme ikinci kez iş yapmaz */
+let hedef = null; /* aramadan gelince sayfanın eşleşen yerinde açılır */
 let mesgul = false, cizAn = 0, ilerledi = false;
 const ILERLET = ['okudum', 'cevap', 'kart', 'karar', 'sonraki', 'cevir', 'devamv', 'bitir', 'dene', 'kendi', 'atson', 'yukle', 'gizle', 'yeniden', 'yenitekrar'];
 async function ciz(ayni) {
@@ -507,6 +548,7 @@ async function ciz(ayni) {
   document.title = ($('h1', main)?.textContent || 'Özel eğitim') + ' | Özel Eğitim';
   document.documentElement.style.setProperty('--cb', ($('#cubuk')?.offsetHeight || 0) + 'px');
   scrollTo(0, y); dk = o.dk || 0;
+  if (hedef) { const x = hedef.h === b.h && $('#b-' + hedef.c); hedef = null; if (x && !x.matches('.oz')) { scrollTo(0, x.getBoundingClientRect().top + scrollY - ($('#cubuk')?.offsetHeight || 0) - 14); x.classList.add('geldin'); } }
   if (!ayni) { if (o.odak && innerWidth > 900) $(o.odak)?.focus(); else main.focus({ preventScroll: true }); }
   if (o.sonuc) { const h = $('.hukum'), ust1 = $('#cubuk').offsetHeight; main.style.paddingBottom = h.offsetHeight + 24 + 'px'; h.focus({ preventScroll: true }); const y1 = $('.y1,.d1', main); if (y1 && ayni) { const c = y1.getBoundingClientRect(), bos = innerHeight - h.offsetHeight; if (c.bottom > bos || c.top < ust1) scrollBy(0, c.top - Math.max(ust1 + 10, (bos + ust1 - c.height) / 2)); } } else main.style.paddingBottom = '';
   cizili = true; mesgul = false; if (!ayni || ilerledi) cizAn = Date.now(); ilerledi = false; if (!ayni) yerTut(); kalan();
@@ -532,6 +574,7 @@ document.addEventListener('click', o => {
     /* Sorunun içindeyken başka soruya kayılmaz: önce sorulur, yer saklanır */
     if (bu().q && evreMi(u) && parca(u)[1] !== bu().q) { const q = Q[parca(u)[1]]; return ac(`<h2>${e(q.q)}</h2><p>${e(q.can)}</p><p class="soluk">Bu başka bir soru. Geçersen kaldığın yer Bugün ekranında saklanır.</p><div class="sira">${S.sira.includes(q.id) || S.aktif === q.id ? '' : `<button class="d" data-sirala="${q.id}">Sonrası için sıraya al</button>`}<button class="d koyu" data-gec="${q.id}">Bu soruya geç</button></div>`); }
     if ('devam' in d) { const y = S.yer.y; git(u, true); bu().y = y; ciz(); return; }
+    if (d.as) hedef = { h: u, c: d.as };
     return git(u, 'ana' in d);
   }
   if (d.gec) return git('s1-' + d.gec);
@@ -573,7 +616,7 @@ document.addEventListener('click', o => {
   else if ('dinle' in d) sesAc($('article.oku'), duyur, () => $('#cubuk')?.offsetHeight || 0);
   else if ('pdf' in d) pdf(E.k.t, el);
   else if (d.hata) ac(`<h2>Ne yanlış?</h2><label class="gor" for="hy">Hata notu</label><textarea id="hy" rows="4" placeholder="Kısaca yaz"></textarea><div class="sira"><button class="d koyu" data-hyaz="${d.hata}">Kaydet</button></div>`);
-  else if (d.hyaz) { const v = $('#hy').value.trim(); if (!v) return $('#hy').focus(); getKV('hatalar', { list: [] }).then(r => putKV('hatalar', { list: [...r.list, { id: 'h' + Date.now().toString(36), at: Date.now(), kind: d.hyaz[0] === 'q' ? 'soru' : 'konu', ref: d.hyaz, title: d.hyaz[0] === 'q' ? ctx.qIndex[d.hyaz]?.stem.slice(0, 120) : A.topics[d.hyaz]?.t, text: v.slice(0, 2000) }] })); kapat(); duyur('Kaydedildi. Defterim ekranında duruyor.'); }
+  else if (d.hyaz) { const v = $('#hy').value.trim(); if (!v) return $('#hy').focus(); getKV('hatalar', { list: [] }).then(r => putKV('hatalar', { list: [...r.list, { id: 'h' + Date.now().toString(36), at: Date.now(), kind: d.hyaz[0] === 'q' ? 'soru' : 'konu', ref: d.hyaz, title: d.hyaz[0] === 'q' ? ctx.qIndex[d.hyaz]?.stem.slice(0, 120) : d.hyaz[0] === 'o' ? A.D[d.hyaz.slice(2)]?.[3] : A.topics[d.hyaz]?.t, text: v.slice(0, 2000) }] })); kapat(); duyur('Kaydedildi. Defterim ekranında duruyor.'); }
   else if (d.hsil) getKV('hatalar', { list: [] }).then(r => putKV('hatalar', { list: r.list.filter(x => x.id !== d.hsil) })).then(() => ciz(true));
   else if ('hkop' in d) getKV('hatalar', { list: [] }).then(r => kopya(r.list.map(x => `- ${x.ref || ''} ${x.title || ''}: ${x.text}`).join('\n')));
   else if ('yedek' in d) yedekAl();
@@ -584,6 +627,11 @@ document.addEventListener('click', o => {
   else if ('yenile' in d) location.reload();
   else if (d.listesil) { const l = Object.keys(K.liste).filter(k => k.startsWith(d.listesil + ':')); l.forEach(k => delete K.liste[k]); vYaz('checklists', l.map(k => [k, undefined])); ciz(true); }
   else if ('tazele' in d) ciz();
+  else if ('atur' in d) { ARATUR = d.atur; araYaz(); $(`[data-atur="${ARATUR}"]`)?.focus({ preventScroll: true }); }
+  else if ('kacti' in d) { kacir(ARA); duyur('Not ettim. Defterim’de “Bulamadığın aramalar” altında.'); }
+  else if ('kackop' in d) kopya(kacList().map(x => '- ' + x.s).join('\n'));
+  else if ('kacsil' in d) { try { localStorage.removeItem('oe-bulunamayan'); } catch { } ciz(true); }
+  else if (d.yineara) { ARA = d.yineara; ARATUR = ''; git('ara'); }
   else if ('kopyala' in d) kopya($('#ykop').value);
 });
 function dene(s, ne) { S.deneme = S.deneme.filter(x => x.s !== s || x.sonuc); S.deneme.push({ id: 'd' + Date.now(), s, ne, t: Date.now() }); if (!S.aktif) S.aktif = s; kaydet(); if (parca(bu().h)[0] === 's4') { bu().y = 0; ciz(); } duyur('Dene aşamasına ve Bugün ekranına kondu. Yerin değişmedi.'); }
@@ -591,7 +639,7 @@ document.addEventListener('input', o => {
   const t = o.target;
   if (t.dataset.taslak) { S.taslak[t.dataset.taslak] = t.value; kaydetYerel(); }
   else if (t.dataset.not) { bekNot = [t.dataset.not, t.value]; clearTimeout(notZ); notZ = setTimeout(notlariYaz, 700); }
-  else if (t.id === 'arakutu') { ARA = t.value; $('#arasonuc').innerHTML = araSonuc(); }
+  else if (t.id === 'arakutu') { ARA = t.value; clearTimeout(aZ); aZ = setTimeout(araYaz, 110); }
   else if (t.id === 'tara') $('#tsonuc').innerHTML = terimS(t.value);
   else if (t.id === 'brk') $('#brs').innerHTML = brl(t.value);
 });
@@ -633,7 +681,7 @@ async function yukleYedek(m) {
 }
 
 /* ---------- Açılış */
-const SURUM = '20';
+const SURUM = '21';
 let yeniSurum = false;
 /* Yer ekranındayken ve bir şey yazılmıyorken dışarıdan gelen değişiklik ekrana yansır */
 const yenile = async () => { await yolOku(); gorunum(); if (A && cizili && !kagit.open && !P?.c && !/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName) && /^(bugun|sorular|defter|ayarlar|acilis|s[1-4]-.*)$/.test(bu().h)) { if (bu().h === 'acilis' && S.basladi) { M = [{ h: 'bugun' }]; history.replaceState({ d: 0 }, '', '#bugun'); } ciz(true); } };
@@ -646,7 +694,7 @@ function sekmeler() {
 const ESKI = { mufredat: 'sorular', saha: 'sorular', gelisim: 'defter' };
 async function basla() {
   try { await boot(); } catch (h) { console.error(h); main.innerHTML = '<p class="yukle">Uygulama açılamadı. Bağlantını kontrol et; kayıtların silinmez.<br><br><button class="d" onclick="location.reload()">Yeniden dene</button></p>'; return; }
-  const d = A = ctx.index; A.M = Object.fromEntries(d.methods.map(x => [x.id, x])); A.V = Object.fromEntries(d.cases.map(x => [x.id, x])); A.L = Object.fromEntries(d.lists.map(x => [x.id, x])); d.qs.forEach(q => Q[q.id] = q); A.say.dg = A.dg.length;
+  const d = A = ctx.index; A.M = Object.fromEntries(d.methods.map(x => [x.id, x])); A.V = Object.fromEntries(d.cases.map(x => [x.id, x])); A.D = Object.fromEntries(d.dl.map(x => [x[0], x])); A.L = Object.fromEntries(d.lists.map(x => [x.id, x])); d.qs.forEach(q => Q[q.id] = q); A.say.dg = A.dg.length;
   await yolOku(); gorunum(); sekmeler(); ctx.onStorageError = m => duyur(m);
   /* Eski uygulamadan ilk geçiş: önce güvenlik kopyası; gizli derslerin soruları gizlenir */
   if (!ctx.settings.yeniYapi && (Object.keys(ctx.topicState).length || ctx.attempts.length || ctx.settings.onboarded)) {
