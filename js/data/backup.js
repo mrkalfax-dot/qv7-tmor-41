@@ -52,7 +52,7 @@ function mergeKV(cur, r) {
     case 'wrongList': case 'caseDone': case 'oncelik': return { ...cur, ids: union(cur.ids, r.ids) };
     case 'misList': return { ...cur, ids: union(cur.ids, r.ids), at: { ...(r.at || {}), ...(cur.at || {}) } };
     case 'qdue': return { ...cur, map: { ...(r.map || {}), ...(cur.map || {}) } };
-    case 'checklists': case 'first30': case 'telefon': return { ...cur, v: { ...(r.v || {}), ...(cur.v || {}) } };
+    case 'checklists': case 'first30': case 'telefon': case 'yol': return { ...cur, v: { ...(r.v || {}), ...(cur.v || {}) } };
     case 'hatalar': case 'osym': {
       const seen = new Set((cur.list || []).map(x => x.id));
       return { ...cur, list: [...(cur.list || []), ...(r.list || []).filter(x => !seen.has(x.id))].sort((a, b) => a.at - b.at) };
@@ -95,3 +95,9 @@ export async function importAll(store, obj, mode = 'replace') {
   }
   return v.counts;
 }
+
+// ---- cihazdaki güvenlik kopyası: ayrı bir veritabanında durur, asıl kayıtlara dokunmaz
+const gdb = () => new Promise((ok, no) => { const r = indexedDB.open('ozel-egitim-guvenlik', 1); r.onupgradeneeded = () => r.result.createObjectStore('y', { keyPath: 'ad' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const gis = async (tur, f) => { const d = await gdb(); try { return await new Promise((ok, no) => { const t = d.transaction('y', tur), q = f(t.objectStore('y')); t.oncomplete = () => ok(q?.result); t.onabort = t.onerror = () => no(t.error); }); } finally { d.close(); } };
+export async function guvenlikAl(store, ad) { const y = await exportAll(store); await gis('readwrite', s => s.put({ ad, at: Date.now(), y })); }
+export async function guvenlikListe() { try { return (await gis('readonly', s => s.getAll())).sort((a, b) => b.at - a.at); } catch { return []; } }

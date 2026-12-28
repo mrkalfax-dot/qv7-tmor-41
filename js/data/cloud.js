@@ -16,7 +16,7 @@ const set = (phase, note = '') => { cloud.phase = phase; cloud.note = note; if (
 export const cloudOK = () => cloud.phase === 'tamam';
 
 // ---- öğe öğe birleştirilen kayıtlar
-const LOOK = ['theme', 'font', 'fontScale', 'lineHeight', 'letterSpacing', 'contrast', 'reduceMotion']; // ekrana göre değişir; cihazda kalır
+const LOOK = ['theme', 'font', 'fontScale', 'lineHeight', 'letterSpacing', 'contrast', 'reduceMotion', 'gorunum']; // ekrana göre değişir; cihazda kalır
 const obj = (ids, v = 1) => Object.fromEntries((ids || []).map(i => [i, v]));
 const kvMap = (key, field) => ({
   key, async load() { return { ...((await ctx.store.get('kv', key)) || {})[field] }; },
@@ -68,7 +68,7 @@ const G = {
     load: () => Object.fromEntries(Object.entries(ctx.qdue).filter(([q]) => slot(q, 4) === n)),
     async apply(ch) { for (const [k, v] of ch) if (v === undefined) delete ctx.qdue[k]; else ctx.qdue[k] = v; await ctx.store.put('kv', { key: 'qdue', map: ctx.qdue }); },
   }])),
-  vaka: kvIds('caseDone'), liste: kvMap('checklists', 'v'), ilk30: kvMap('first30', 'v'), telefon: kvMap('telefon', 'v'),
+  vaka: kvIds('caseDone'), liste: kvMap('checklists', 'v'), ilk30: kvMap('first30', 'v'), telefon: kvMap('telefon', 'v'), yol: kvMap('yol', 'v'),
   hatalar: kvList('hatalar', 'id'), osym: kvList('osym', 'id'), oncelik: kvIds('oncelik'),
   tek: {
     async load() { const o = {}; for (const k of WHOLE) { const r = await ctx.store.get('kv', k); if (r) o[k] = r; } return o; },

@@ -5,7 +5,7 @@ async function load() {
   const [m, n, b] = await Promise.all([import('../vendor/jspdf.js'), b64('fonts/manrope-400.ttf'), b64('fonts/manrope-700.ttf')]);
   return { jsPDF: m.jsPDF, n, b };
 }
-const INK = [38, 41, 46], SOFT = [100, 104, 110], LEAD = [45, 76, 104], LINE = [214, 211, 203];
+const INK = [23, 37, 31], SOFT = [82, 98, 89], LEAD = [23, 96, 76], LINE = [211, 224, 216];
 const clean = s => String(s ?? '').normalize('NFC').replace(/\u0304/g, '').replace(/\u00a0/g, ' ');
 
 /** t: konu; o: {course, full} -> Blob */

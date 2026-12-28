@@ -2,14 +2,14 @@
 import { openStore } from './data/store.js';
 import { migrate, localLegacy } from './data/migrate.js';
 import { review as fsrsReview, newCard, currentR, startOfDay, spreadBacklog } from './engine/fsrs.js';
-import { nextQuestionDue } from './engine/planner.js';
+import { nextQuestionDue } from './engine/soruTakvimi.js';
 import { mastery } from './engine/mastery.js';
 
 export const DEFAULTS = {
   key: 'settings', minutes: 15, newPerDay: 15, reviewCap: 150, retention: 0.9, theme: 'system', font: 'sans',
   fontScale: 1, lineHeight: 'normal', letterSpacing: false, contrast: 'normal', reduceMotion: false,
   remindAt: '20:00', remind: false, backupEveryDays: 7, hidden: [], deleted: [], semOverride: {}, customCourses: [], track: '',
-  onboarded: false,
+  onboarded: false, gorunum: 'cam', gizli: [],
 };
 
 export const ctx = {
@@ -19,7 +19,7 @@ export const ctx = {
 };
 
 async function getJSON(url) {
-  const r = await fetch(url);
+  const r = await fetch(url, AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {});
   if (!r.ok) throw new Error(`${url} yüklenemedi (${r.status})`);
   return r.json();
 }
@@ -33,7 +33,7 @@ function guarded(raw) {
     try { const r = await f(...a); ctx.onWrite?.(a[0], a[1]); return r; }
     catch (e) {
       console.error('Kayıt hatası', e);
-      ctx.storageWarning = 'Son çalışmaların cihaza kaydedilemiyor; depolama dolmuş ya da tarayıcı izin vermiyor olabilir. Sayfayı kapatmadan Ayarlar > Yedekleme bölümünden yedek al.';
+      ctx.storageWarning = 'Son çalışmaların cihaza kaydedilemiyor; depolama dolmuş ya da tarayıcı izin vermiyor olabilir. Sayfayı kapatmadan Ayarlar ekranından yedek al.';
       ctx.onStorageError?.(ctx.storageWarning);
       return undefined;
     }
@@ -43,10 +43,10 @@ function guarded(raw) {
 
 export async function boot() {
   ctx.store = guarded(await openStore());
-  if (ctx.store.kind === 'memory') ctx.storageWarning = 'Bu tarayıcı cihaza kayıt yapmaya izin vermiyor. Çalışabilirsin ama ilerlemen sekme kapanınca kaybolur; çıkmadan önce Ayarlar > Yedekleme ile yedek al.';
+  if (ctx.store.kind === 'memory') ctx.storageWarning = 'Bu tarayıcı cihaza kayıt yapmaya izin vermiyor. Çalışabilirsin ama ilerlemen sekme kapanınca kaybolur; çıkmadan önce Ayarlar ekranından yedek al.';
   ctx.migration = await migrate(ctx.store, localLegacy());
-  ctx.index = await getJSON('content/index.json');
-  for (const [tid, m] of Object.entries(ctx.index.topics)) for (const k of m.cards) ctx.cardIndex[k] = tid;
+  ctx.index = await getJSON('veri/ana.json');
+  for (const [tid, m] of Object.entries(ctx.index.topics)) for (const k of m.p) ctx.cardIndex[k] = tid;
   await loadState();
   await restorePendingNote();
 }
@@ -68,74 +68,28 @@ export async function loadState() {
   ctx.qdue = ((await ctx.store.get('kv', 'qdue')) || {}).map || {};
 }
 
-/** Silinen dersleri (ayar: deleted) her yerden çıkarır. Kayıtlar silinmez; ders geri getirilince ilerleme yerinde durur. */
-export function applyCourseFilter() {
-  const del = new Set(ctx.settings?.deleted || []);
-  ctx.courses = {};
-  for (const c of ctx.index.courses) if (!del.has(c.id)) ctx.courses[c.id] = c;
-  ctx.topicMeta = {};
-  for (const [k, m] of Object.entries(ctx.index.topics)) if (!del.has(m.c)) ctx.topicMeta[k] = m;
-  for (const m of Object.values(ctx.index.topics)) { if (!m.prereqAll) m.prereqAll = m.prereq || []; m.prereq = m.prereqAll.filter(t => ctx.topicMeta[t]); }
-  for (const id of del) delete ctx.cache[id];
-  if (ctx.settings) applyCustomCourses();
-}
-
-function applyCustomCourses() {
-  for (const cc of ctx.settings.customCourses || []) {
-    if (!ctx.courses[cc.id]) ctx.courses[cc.id] = { ...cc, units: [], related: [], nt: 0, nq: 0, nk: 0, kind: 'ozel', tag: cc.tag || 'AE' };
-  }
-}
+/** Konu listesi. Eski uygulamadaki ders gizleme yerine burada soru gizlenir (ayar: gizli); kayıtlar silinmez. */
+export function applyCourseFilter() { ctx.topicMeta = ctx.index.topics; }
+export const gizliMi = qid => (ctx.settings.gizli || []).includes(qid);
 
 export async function saveSettings(patch) {
   Object.assign(ctx.settings, patch);
   await ctx.store.put('kv', { ...ctx.settings, key: 'settings' });
-  if ('deleted' in patch || 'customCourses' in patch) applyCourseFilter(); else applyCustomCourses();
-}
-/** Seçilen uzmanlık yolunun konuları: yol derslerinin kendi konuları, sonra başka derslerdeki ilgili konular. */
-export function trackTopics() {
-  const tk = ctx.settings.track; if (!tk) return [];
-  const cs = Object.values(ctx.courses).filter(c => c.track === tk && !isHidden(c.id));
-  return [...new Set([...cs.flatMap(c => c.units.flatMap(u => u.topics)), ...cs.flatMap(c => c.related)])].filter(t => ctx.topicMeta[t] && !isHidden(ctx.topicMeta[t].c));
 }
 export async function getKV(key, def) { return (await ctx.store.get('kv', key)) || def; }
 export async function putKV(key, val) { await ctx.store.put('kv', { ...val, key }); }
 export async function delKV(key) { await ctx.store.del('kv', key); }
 
-export function courseSem(c) { return ctx.settings.semOverride?.[c.id] ?? c.sem; }
-export function isHidden(cid) { return (ctx.settings.hidden || []).includes(cid); }
-
-export async function loadCourse(cid) {
-  if (ctx.cache[cid]) return ctx.cache[cid];
-  const c = ctx.courses[cid];
-  if (!c || !c.nt) return (ctx.cache[cid] = { id: cid, topics: [], questions: [] });
-  const data = await getJSON(`content/courses/${cid}.json`);
-  data.topicById = {};
-  for (const t of data.topics) data.topicById[t.id] = t;
-  for (const q of data.questions) ctx.qIndex[q.id] = q;
-  ctx.cache[cid] = data;
-  return data;
+/** Bir sorunun (öğretmen sorusu) konuları ve test soruları: veri/<soru>.json */
+export function loadSoru(id) {
+  return ctx.cache[id] ??= getJSON(`veri/${id}.json`).then(d => { for (const l of Object.values(d.q)) for (const q of l) ctx.qIndex[q.id] = q; return d; }).catch(e => { delete ctx.cache[id]; throw e; });
 }
-export async function loadTopic(tid) {
-  const m = ctx.topicMeta[tid]; if (!m) return null;
-  const c = await loadCourse(m.c);
-  return c.topicById[tid];
-}
-export async function loadAllCourses(onProgress) {
-  const ids = Object.values(ctx.courses).filter(c => c.nt).map(c => c.id);
-  let done = 0;
-  await Promise.all(ids.map(id => loadCourse(id).then(() => onProgress && onProgress(++done, ids.length))));
-}
+export async function loadTopic(tid) { const m = ctx.topicMeta[tid]; return m ? (await loadSoru(m.h)).t[tid] : null; }
 export async function getQuestion(qid) {
-  if (ctx.qIndex[qid]) return ctx.qIndex[qid];
-  const m = /^q-(\d+)-(\d+)-/.exec(qid); if (!m) return null;
-  await loadTopic(`t${m[1]}-${m[2]}`);
+  if (!ctx.qIndex[qid]) { const t = topicOfQ(qid); if (!ctx.topicMeta[t]) return null; await loadTopic(t); }
   return ctx.qIndex[qid] || null;
 }
-export async function getCard(kid) {
-  const tid = ctx.cardIndex[kid]; if (!tid) return null;
-  const t = await loadTopic(tid);
-  return t && t.cards.find(c => c.id === kid);
-}
+export async function getCard(kid) { const t = await loadTopic(ctx.cardIndex[kid]); return t?.cards.find(c => c.id === kid) || null; }
 export function topicTitle(tid) { return ctx.topicMeta[tid]?.t || tid; }
 
 // ---- konu durumu
@@ -148,7 +102,7 @@ export async function setTopicState(tid, patch) {
 export async function introduceCards(tid, startGrade = null) {
   const m = ctx.topicMeta[tid]; if (!m) return 0;
   let n = 0;
-  for (const k of m.cards) {
+  for (const k of m.p) {
     if (ctx.cards[k]) continue;
     let c = newCard(k);
     if (startGrade) c = fsrsReview(c, startGrade, Date.now(), opts()).card;
@@ -169,7 +123,7 @@ export async function gradeCard(kid, g) {
   return card;
 }
 /** Konu silinmemiş ve gizlenmemiş bir derste mi */
-const topicOn = tid => { const m = ctx.topicMeta[tid]; return !!m && !isHidden(m.c); };
+const topicOn = tid => { const m = ctx.topicMeta[tid]; return !!m && !gizliMi(m.h); };
 export function dueCards(now = Date.now()) {
   return Object.values(ctx.cards).filter(c => (c.due || 0) <= now && topicOn(ctx.cardIndex[c.id]));
 }
@@ -276,13 +230,8 @@ function attemptsOf(tid) {
 
 export function topicMastery(tid, now = Date.now()) {
   const atts = attemptsOf(tid);
-  const cards = (ctx.topicMeta[tid]?.cards || []).map(k => ctx.cards[k]).filter(Boolean);
+  const cards = (ctx.topicMeta[tid]?.p || []).map(k => ctx.cards[k]).filter(Boolean);
   return mastery(atts, cards, now);
-}
-export function courseMastery(cid) {
-  const c = ctx.courses[cid]; if (!c) return 0;
-  const ts = c.units.flatMap(u => u.topics); if (!ts.length) return null;
-  return Math.round(ts.reduce((s, t) => s + topicMastery(t).score, 0) / ts.length);
 }
 export function misTopics() {
   const out = [];
