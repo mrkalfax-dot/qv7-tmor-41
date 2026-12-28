@@ -7,6 +7,7 @@ import { topicPDF, fileName } from './lib/pdf.js';
 import { prepareSave, saveFile } from './lib/save.js';
 import { sesVar, sesAc, sesKapat } from './ses.js';
 import { yer } from './logo.js';
+import { depo, kur as depoKur, baglan, ayir, degisti, yedekle, yenidenDene, sonYedek, eskiler, eskiGetir, alindi, kirliMi, kac as kacKayit } from './data/depo.js';
 import { kur, sozler, kat as katA } from './arama.js';
 /* Özel eğitim öğrenme uygulaması, arayüz
    Tek fikir: her şey sınıftan gelen bir soruyla başlar, sınıfta denenen bir adımla biter.
@@ -198,7 +199,7 @@ E.acilis = () => ({
 });
 const yenidenListe = () => [...new Set([...misQuestions(), ...dueQuestions()])];
 function sonrakiTekrar() { const n = Math.min(...Object.values(ctx.cards).filter(c => A.topics[ctx.cardIndex[c.id]]).map(c => c.due || Infinity)); if (!isFinite(n)) return ''; const g = Math.round((startOfDay(n) - startOfDay(Date.now())) / GUN); return g <= 0 ? 'Sıradakiler birazdan gelecek.' : g === 1 ? 'Sıradaki kartlar yarın.' : `Sıradaki kartlar ${g} gün sonra.`; }
-const uyari = () => `${ctx.storageWarning ? `<section class="serit"><div class="ic"><h2>Kayıt uyarısı</h2><p>${e(ctx.storageWarning)}</p><a class="lnk" href="#ayarlar">Yedek al</a></div></section>` : ''}${yeniSurum ? '<section class="serit"><div class="ic"><p>Uygulamanın yeni sürümü indi.</p><button class="lnk" data-yenile>Yeni sürümü aç</button></div></section>' : ''}`;
+const uyari = () => `${depoUyari()}${ctx.storageWarning ? `<section class="serit"><div class="ic"><h2>Kayıt uyarısı</h2><p>${e(ctx.storageWarning)}</p><a class="lnk" href="#ayarlar">Yedek al</a></div></section>` : ''}${yeniSurum ? '<section class="serit"><div class="ic"><p>Uygulamanın yeni sürümü indi.</p><button class="lnk" data-yenile>Yeni sürümü aç</button></div></section>' : ''}`;
 E.bugun = () => {
   const q = Q[S.aktif] || Q.neden, y = S.yer && Q[S.yer.q] && gecerli(...parca(S.yer.h)) ? S.yer : null, burada = y?.q === q.id, a = burada ? { u: y.h, b: evreMi(y.h) ? 'Kaldığın yerden devam et' : yerAd(y.h), k: 'Kaldığın yer: ' + yerSoz(y) } : siradaki(q), acik = S.deneme.filter(d => !d.sonuc), sira = S.sira.filter(x => x !== q.id && Q[x]);
   const tk = todaysCards().today.length, ys = yenidenListe().length, bos = !Object.keys(ctx.cards).length;
@@ -518,13 +519,54 @@ E.braille = () => arac('Braille yazıcı', 'Kısaltmasız Türkçe Braille.', `<
 /* Ayarlar */
 const HESAP = { tamam: ['Hesabında da duruyor', 'Bir şey yaptıkça kendiliğinden kaydolur.'], bekle: ['Hesabına bakılıyor', 'Çalışmaya devam edebilirsin.'], hata: ['Şu an yalnız bu cihazda', 'Hesabına ulaşılamadı; bağlantı gelince yeniden denenecek.'], dolu: ['Bir bölümü yalnız bu cihazda', 'Hesaptaki yer doldu. Yedek almayı unutma.'], diger: ['Öteki açık sekme kaydediyor', 'Uygulama başka bir sekmede de açık.'], yok: ['Yalnız bu cihazda', 'Bu adreste kayıtlar hesaba gitmez. Arada bir yedek al.'] };
 const secim = (ad, k, l, v) => `<h3 style="margin:24px 0 8px">${ad}</h3><div class="uc" style="grid-template-columns:repeat(${l.length},1fr)" role="group" aria-label="${ad}">${l.map(([x, a, z]) => `<button data-ay="${k}" data-v="${e(JSON.stringify(x))}" aria-pressed="${JSON.stringify(v) === JSON.stringify(x)}">${a}${z ? `<small>${z}</small>` : ''}</button>`).join('')}</div>`;
+/* GitHub'daki gizli depoya otomatik yedek (yalnız herkese açık adreste) */
+const zaman = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+let depoYazi = '', depoForm = { ad: '', tok: '' };
+function depoBolum() {
+  const s = depo.st, u = '<h2>GitHub’a otomatik yedek</h2>';
+  if (!s || depo.yeni) return u + `<p>Kayıtların, yalnız senin görebildiğin gizli bir GitHub deposuna kendiliğinden yazılır.</p><label for="dpad"><b>Depo adı</b></label><input type="text" id="dpad" value="${e(depoForm.ad || s?.repo || '')}" placeholder="örnek: kt-4821" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="margin:6px 0 16px"><label for="dptok"><b>Erişim anahtarı</b></label><input type="text" id="dptok" class="sakli" value="${e(depoForm.tok)}" placeholder="github_pat_ ile başlar" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="margin:6px 0 0">
+    <p id="depodurum" role="status" class="${depoYazi ? 'hatali' : ''}">${e(depoYazi)}</p><div class="sira"><button class="d koyu" data-depobaglan ${depo.calisiyor ? 'disabled' : ''}>${depo.calisiyor ? 'Deneniyor…' : 'Bağla ve dene'}</button>${s ? '<button class="d" data-depovazgec>Vazgeç</button>' : ''}</div>
+    <details><summary class="lnk">Anahtar nasıl olmalı, nerede durur?</summary><p>GitHub’da “Fine-grained” anahtar oluştur. Yalnız bu depoyu seç ve yalnız Contents iznini “Read and write” yap. Başka izin verme.</p><p>Anahtar yalnız bu cihazda durur; yedeğe girmez, başka yere gönderilmez. Bu telefonu açabilen biri ya da aynı github.io adresindeki başka bir sayfan anahtara ulaşabilir. O yüzden anahtar yalnız bu depoyu açsın.</p><p>Öğrencinin adını ve kimliğini notlarına yine de yazma.</p></details>`;
+  const kotu = !/^(tamam|baglanti|hata)$/.test(depo.durum), sec = /^(cakisma|azaldi)$/.test(depo.durum);
+  return u + `<p role="status"><b>${depo.calisiyor ? 'Yedekleniyor…' : depo.durum === 'tamam' ? (kirliMi() ? 'Yeni değişiklikler birazdan yedeklenecek.' : s.sonTamam ? 'Yedek güncel.' : 'Bağlandı. İlk kaydınla birlikte yedek başlayacak.') : kotu ? 'Yedek durdu.' : 'Yedek bekliyor.'}</b> ${depo.calisiyor || depo.durum === 'tamam' ? '' : e(depo.mesaj)}</p><p class="soluk">${s.sonTamam ? `Son başarılı yedek: ${zaman(s.sonTamam)}, ${sayi(s.kac)} kayıt.` : 'Henüz yedek alınmadı.'} Depo: ${e(s.repo)}</p>
+    <div class="sira">${sec ? '<button class="d koyu" data-deposec>Seçenekleri göster</button>' : kotu && depo.durum !== 'buyuk' ? '<button class="d koyu" data-depoyeni>Anahtarı ya da depoyu değiştir</button><button class="d" data-depodene>Yeniden dene</button>' : `<button class="d koyu" data-depodene ${depo.calisiyor ? 'disabled' : ''}>Şimdi yedekle</button>`}<button class="d" data-depogeri>GitHub’dan geri yükle</button></div><div class="sira" style="gap:0 22px;margin-top:10px">${kotu && !sec ? '' : '<button class="lnk" data-depoyeni>Anahtarı değiştir</button>'}<button class="lnk" data-depoayir>Bağlantıyı kes</button></div>`;
+}
+const depoCiz = () => { const k = $('#depo'); if (k && !(depoForm.yaziyor && $('#dptok'))) k.innerHTML = depoBolum(); else if (bu().h === 'bugun' && depo.durum !== depoCiz.son && cizili && !kagit.open) ciz(true); depoCiz.son = depo.durum; };
+const depoUyari = () => { const s = depo.st; if (!depo.acik || !s) return ''; const kotu = !/^(tamam|baglanti|hata)$/.test(depo.durum), eski = kirliMi() && s.sonTamam && Date.now() - s.sonTamam > 3 * 864e5; return kotu || eski ? `<section class="serit"><div class="ic"><h2>GitHub yedeği durdu</h2><p>${e(depo.mesaj || 'Üç günden uzun süredir yedek alınamadı.')}</p><a class="lnk" href="#ayarlar">Ayarlar’da bak</a></div></section>` : ''; };
+const depoHata = h => duyur(h?.tur ? h.message : 'GitHub’dan cevap alınamadı. Birazdan yeniden dene.');
+async function depoTik(d) {
+  if ('depobaglan' in d) { if (depo.calisiyor) return; depo.calisiyor = true; depoYazi = ''; depoForm.yaziyor = false; depoCiz(); try { await baglan(depoForm.ad || depo.st?.repo || '', depoForm.tok); depoForm = { ad: '', tok: '' }; depo.yeni = false; depo.calisiyor = false; duyur('Bağlandı. Yedek alınıyor…'); if (await yedekle() === 'cakisma') depoSec(); } catch (h) { depoYazi = h?.tur ? h.message : 'Denenemedi. Bağlantını kontrol et.'; } finally { depo.calisiyor = false; depoCiz(); } }
+  else if ('depoyeni' in d) { depo.yeni = true; depoYazi = ''; depoForm = { ad: '', tok: '' }; depoCiz(); }
+  else if ('depovazgec' in d) { depo.yeni = false; depoYazi = ''; depoForm = { ad: '', tok: '' }; depoCiz(); }
+  else if ('depodene' in d) { const x = await yenidenDene(); if (x === 'tamam') duyur('Yedek güncel.'); }
+  else if ('deposec' in d) depoSec();
+  else if ('depogeri' in d) depoGeri();
+  else if ('depoal' in d) { const u = depoSec.u; if (u) onizle(u.o, u); }
+  else if (d.depoeski) { duyur('Yedek getiriliyor…'); try { onizle(await eskiGetir(d.depoeski)); } catch (h) { depoHata(h); } }
+  else if ('depoustune' in d) { kapat(); duyur('Yedekleniyor…'); const x = await yedekle({ onay: true }); if (x === 'tamam') duyur('Yedek alındı; önceki yedek tarihli kopyada duruyor.'); }
+  else if ('depoayir' in d) ac('<h2>Bağlantı kesilsin mi?</h2><p>Anahtar bu telefondan silinir, otomatik yedek durur. GitHub’daki yedeklerin ve buradaki kayıtların kalır.</p><p class="soluk">Anahtarı GitHub’da da silersen hiç kullanılamaz.</p><div class="sira"><button class="d koyu" data-depokes>Bağlantıyı kes</button></div>');
+  else if ('depokes' in d) { kapat(); await ayir(); depoCiz(); duyur('Anahtar bu telefondan silindi.'); }
+}
+async function depoSec() {
+  duyur('Depodaki yedeğe bakılıyor…'); let u; try { u = await sonYedek(); } catch (h) { return depoHata(h); }
+  if (!u) { await yenidenDene(); return; }
+  const b = kacKayit(await exportAll(ctx.store)); depoSec.u = u;
+  ac(`<h2>Hangisi kalsın?</h2><p>GitHub’daki yedek: <b>${sayi(u.kac)} kayıt</b>${u.o.exportedAt ? ', ' + zaman(u.o.exportedAt) : ''}.<br>Bu telefonda: <b>${sayi(b)} kayıt</b>.</p>${u.ok ? '' : '<p>GitHub’daki yedek okunamıyor; birleştirilemez.</p>'}<p class="soluk">Emin değilsen birleştir: iki taraftaki kayıtlar da kalır.</p><div class="sira">${u.ok ? '<button class="d koyu" data-depoal>GitHub’dakini aç ve birleştir</button>' : ''}<button class="d" data-depoustune>Bu telefondakini yaz</button></div><p class="soluk kucuk">Bu telefondakini yazarsan GitHub’daki yedek silinmez, tarihli bir kopyaya alınır.</p>`);
+}
+async function depoGeri() {
+  duyur('Yedekler getiriliyor…'); let u, l; try { u = await sonYedek(); l = await eskiler(); } catch (h) { return depoHata(h); }
+  if (!u && !l.length) return ac('<h2>GitHub’da yedek yok</h2><p>Bu depoya henüz yedek yazılmamış. Depo adını kontrol et.</p>');
+  depoSec.u = u; ac(`<h2>GitHub’dan geri yükle</h2><ul class="dizi">${u ? `<li><button class="s" data-depoal><span><b>Son yedek</b><small>${u.o.exportedAt ? zaman(u.o.exportedAt) + ', ' : ''}${sayi(u.kac)} kayıt</small></span>${ik('ileri')}</button></li>` : ''}${l.map(x => `<li><button class="s" data-depoeski="${e(x.yol)}"><span><b>${new Date(x.gun + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</b><small>${x.onceki ? 'Üzerine yazılmadan önceki kopya, ' : ''}${x.kb} KB</small></span>${ik('ileri')}</button></li>`).join('')}</ul>`);
+}
+
 E.ayarlar = async () => {
   const s = ctx.settings, h = HESAP[cloud.phase] || HESAP.yok, lb = s.lastBackupAt, gz = (s.gizli || []).filter(q => Q[q]), gv = await guvenlikListe(); prepareSave();
   return { html: `<section class="alan"><div class="ic">${ust('bugun')}<h1>Ayarlar</h1></div></section><section class="kat"><div class="ic"><h2>Görünüm</h2>${secim('Renk', 'gorunum', [['cam', 'Çam', 'koyu yeşil'], ['murdum', 'Mürdüm', 'açık'], ['gece', 'Gece', 'karanlıkta']], s.gorunum || 'cam')}${secim('Yazı boyu', 'fontScale', [[1, 'Orta'], [1.18, 'Büyük'], [1.36, 'Çok büyük']], s.fontScale || 1)}${secim('Satır arası', 'lineHeight', [['normal', 'Normal'], ['genis', 'Geniş']], s.lineHeight || 'normal')}${secim('Harf arası', 'letterSpacing', [[false, 'Normal'], [true, 'Geniş']], !!s.letterSpacing)}</div></section>
   <section class="kat"><div class="ic"><h2>Tekrar</h2>${secim('Ne kadarını hatırlamak istersin?', 'retention', [[.85, 'Çoğunu', 'daha az kart'], [.9, 'Neredeyse hepsini', 'önerilen'], [.94, 'Hepsini', 'daha çok kart']], s.retention)}${secim('Bir günde en çok', 'reviewCap', [[30, '30 kart'], [60, '60 kart'], [150, '150 kart']], s.reviewCap)}</div></section>
-  <section class="kat"><div class="ic"><h2>Kayıtların</h2><p><b id="hesap">${h[0]}.</b> <span id="hesap2">${h[1]}</span></p><p class="soluk">${lb ? 'Son yedeği ' + tarih(lb) + ' aldın.' : 'Henüz yedek almadın.'}</p><div class="sira"><button class="d koyu" data-yedek>Yedek al</button><button class="d" data-yedekyukle>Yedekten yükle</button>${cloud.phase === 'yok' ? '' : '<button class="d" data-esitle>Şimdi eşitle</button>'}</div><input type="file" id="yd" accept=".json,application/json" class="gor" tabindex="-1" aria-label="Yedek dosyası">${gv.length ? `<details><summary class="lnk">Cihazdaki güvenlik kopyaları</summary><ul class="dizi">${gv.map(g => `<li><button class="s" data-guv="${e(g.ad)}"><span><b>${e(g.ad)}</b><small>${tarih(g.at)}. Dokununca geri yükleyebilirsin</small></span>${ik('ileri')}</button></li>`).join('')}</ul></details>` : ''}</div></section>
+  <section class="kat"><div class="ic"><h2>Kayıtların</h2>${depo.st ? '<p>Bu cihazda durur, bir kopyası da gizli GitHub deponda. İstersen ayrıca dosya olarak da saklayabilirsin.</p>' : `<p><b id="hesap">${h[0]}.</b> <span id="hesap2">${h[1]}</span></p>`}<p class="soluk">${lb ? 'Son yedek dosyasını ' + tarih(lb) + ' aldın.' : 'Henüz yedek dosyası almadın.'}</p><div class="sira"><button class="d koyu" data-yedek>Yedek al</button><button class="d" data-yedekyukle>Yedekten yükle</button>${cloud.phase === 'yok' ? '' : '<button class="d" data-esitle>Şimdi eşitle</button>'}</div><input type="file" id="yd" accept=".json,application/json" class="gor" tabindex="-1" aria-label="Yedek dosyası">${gv.length ? `<details><summary class="lnk">Cihazdaki güvenlik kopyaları</summary><ul class="dizi">${gv.map(g => `<li><button class="s" data-guv="${e(g.ad)}"><span><b>${e(g.ad)}</b><small>${tarih(g.at)}. Dokununca geri yükleyebilirsin</small></span>${ik('ileri')}</button></li>`).join('')}</ul></details>` : ''}</div></section>
+  ${depo.acik ? `<section class="kat" id="depobol"><div class="ic" id="depo">${depoBolum()}</div></section>` : ''}
   <section class="kat"><div class="ic"><h2>Gizlediğin sorular</h2>${gz.length ? `<ul class="dizi">${gz.map(q => `<li><button class="s" data-geriac="${q}"><span><b>${e(Q[q].q)}</b><small>Geri getir</small></span></button></li>`).join('')}</ul>` : '<p class="soluk">Gizlediğin soru yok. Bir sorunun ilk sayfasının sonundan gizleyebilirsin; kayıtların silinmez.</p>'}</div></section>
-  <section class="kat"><div class="ic"><h2>Uygulama hakkında</h2><p>${sayi(A.say.k)} konu, ${sayi(A.say.s)} test sorusu, ${sayi(A.say.kart)} kart, ${A.cases.length} vaka ve ${A.methods.length} yöntem. Gizlilik: yazdıkların yalnız bu cihazda${cloud.phase === 'yok' ? '' : ' ve kendi hesabında'} durur.</p><p class="soluk kucuk">Sürüm ${SURUM}. Yazı tipleri: Young Serif, Figtree, Familjen Grotesk (SIL Açık Yazı Tipi Lisansı).</p><ul class="dizi">${satir('dogrulanacak', 'Doğrulanacak ayrıntılar', '')}${satir('hatalar', 'Bildirdiğin hatalar', '')}</ul></div></section>` };
+  <section class="kat"><div class="ic"><h2>Uygulama hakkında</h2><p>${sayi(A.say.k)} konu, ${sayi(A.say.s)} test sorusu, ${sayi(A.say.kart)} kart, ${A.cases.length} vaka ve ${A.methods.length} yöntem. Gizlilik: yazdıkların yalnız bu cihazda${cloud.phase === 'yok' ? '' : ' ve kendi hesabında'}${depo.st ? ' ve bağladığın gizli GitHub deposunda' : ''} durur.</p><p class="soluk kucuk">Sürüm ${SURUM}. Yazı tipleri: Young Serif, Figtree, Familjen Grotesk (SIL Açık Yazı Tipi Lisansı).</p><ul class="dizi">${satir('dogrulanacak', 'Doğrulanacak ayrıntılar', '')}${satir('hatalar', 'Bildirdiğin hatalar', '')}</ul></div></section>` };
 };
 E.dogrulanacak = () => { const g = {}; for (const v of A.dg) (g[v[0]] ??= []).push(v[1]); return arac('Doğrulanacak ayrıntılar', 'Resmî kaynaktan görülemeyen ayrıntılar. Rapora ya da yazıya koymadan önce kaynağına bak.', Object.entries(g).map(([t, l]) => `<div class="cift"><a class="lnk" href="#k-${t}">${e(A.topics[t].t)}</a><ul class="kucuk">${l.map(x => `<li>${e(x)}</li>`).join('')}</ul></div>`).join('')); };
 E.hatalar = async () => { const { list } = await getKV('hatalar', { list: [] }); return arac('Bildirdiğin hatalar', list.length ? 'Listeyi kopyalayıp Claude’a yapıştırırsan düzeltebilir.' : 'Bir konuda ya da soruda yanlış görürsen altındaki “hata var” düğmesine dokun.', list.length ? `<button class="d koyu" data-hkop>Listeyi kopyala</button>${list.slice().reverse().map(x => `<div class="kayit"><p style="margin:0"><b>${e(x.title || x.ref || '')}</b> <span class="soluk kucuk">${tarih(x.at)}</span></p><p>${e(x.text)}</p><button class="lnk" data-hsil="${e(x.id)}">Sil</button></div>`).join('')}` : ''); };
@@ -626,6 +668,7 @@ document.addEventListener('click', o => {
   else if (d.guv) guvenlikListe().then(l => { const g = l.find(x => x.ad === d.guv); if (g) onizle(g.y); });
   else if (d.yukle) yukleYedek(d.yukle);
   else if ('yenile' in d) location.reload();
+  else if (Object.keys(d).some(x => /^depo/.test(x))) depoTik(d);
   else if (d.listesil) { const l = Object.keys(K.liste).filter(k => k.startsWith(d.listesil + ':')); l.forEach(k => delete K.liste[k]); vYaz('checklists', l.map(k => [k, undefined])); ciz(true); }
   else if ('tazele' in d) ciz();
   else if (d.kay) { const x = $('#' + d.kay); scrollTo({ top: x.getBoundingClientRect().top + scrollY - 16 }); x.focus({ preventScroll: true }); }
@@ -641,6 +684,7 @@ document.addEventListener('input', o => {
   const t = o.target;
   if (t.dataset.taslak) { S.taslak[t.dataset.taslak] = t.value; kaydetYerel(); }
   else if (t.dataset.not) { bekNot = [t.dataset.not, t.value]; clearTimeout(notZ); notZ = setTimeout(notlariYaz, 700); }
+  else if (t.id === 'dpad' || t.id === 'dptok') { depoForm[t.id === 'dpad' ? 'ad' : 'tok'] = t.value; depoForm.yaziyor = true; }
   else if (t.id === 'arakutu') { ARA = t.value; clearTimeout(aZ); aZ = setTimeout(araYaz, 110); }
   else if (t.id === 'tara') $('#tsonuc').innerHTML = terimS(t.value);
   else if (t.id === 'brk') $('#brs').innerHTML = brl(t.value);
@@ -667,35 +711,36 @@ async function yedekAl() {
   if (s === 'tamam') { await saveSettings({ lastBackupAt: Date.now() }); if (bu().h === 'ayarlar') ciz(true); duyur('Yedek dosyası hazır. iCloud Drive gibi güvenli bir yerde sakla.'); }
   else if (s === 'yok') { ac(`<h2>Yedeği kopyala</h2><p>Bu görünüm dosya kaydetmeye izin vermiyor. Metni kopyalayıp bir nota yapıştır.</p><label class="gor" for="ykop">Yedek metni</label><textarea id="ykop" rows="5" readonly></textarea><div class="sira"><button class="d koyu" data-kopyala>Kopyala</button></div>`); $('#ykop').value = x; }
 }
-let gelen = null;
-function onizle(o) {
+let gelen = null, gelenDepo = null;
+function onizle(o, dp = null) {
+  gelenDepo = dp;
   const v = validate(o); if (!v.ok) return ac(`<h2>Bu yedek yüklenemiyor</h2><p>${e(v.errors.join(' '))}</p>`);
   gelen = o; const c = v.counts;
   ac(`<h2>Yedeği yükle</h2><p>${o.exportedAt ? e(new Date(o.exportedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })) + ' tarihli yedek: ' : ''}${c.topics} konu, ${c.attempts} cevap, ${c.cards} kart, ${c.notes} not.${v.skipped ? ` ${v.skipped} bozuk kayıt atlanacak.` : ''}</p><p class="soluk">Birleştirirsen buradaki kayıtların da kalır. Değiştirirsen yerini yedek alır; önce cihazda bir güvenlik kopyası saklanır.</p><div class="sira"><button class="d koyu" data-yukle="merge">Birleştir</button><button class="d" data-yukle="replace">Değiştir</button></div>`);
 }
 async function yukleYedek(m) {
-  const o = gelen; gelen = null; if (!o) return; kapat(); duyur('Yedek yükleniyor…');
+  const o = gelen, dp = gelenDepo; gelen = gelenDepo = null; if (!o) return; kapat(); duyur('Yedek yükleniyor…');
   try {
     if (m === 'replace') await guvenlikAl(ctx.store, 'Yedek yüklemeden önce');
     await duringImport(async () => { await importAll(ctx.store.raw, o, m); await migrate(ctx.store, null); await loadState(); }, m === 'replace');
-    if (m === 'replace') { S.yer = null; kaydetYerel(); } await yolOku(); S.basladi = true; kaydet(); gorunum(); R = P = null; ciz(true); duyur('Yedek yüklendi.');
+    if (m === 'replace') { S.yer = null; kaydetYerel(); } await yolOku(); S.basladi = true; kaydet(); if (dp) await alindi(dp); else degisti(); gorunum(); R = P = null; ciz(true); duyur('Yedek yüklendi.');
   } catch (h) { console.error(h); duyur('Yedek yüklenemedi; kayıtların olduğu gibi duruyor.'); }
 }
 
 /* ---------- Açılış */
-const SURUM = '23';
+const SURUM = '24';
 let yeniSurum = false;
 /* Yer ekranındayken ve bir şey yazılmıyorken dışarıdan gelen değişiklik ekrana yansır */
 const yenile = async () => { await yolOku(); gorunum(); if (A && cizili && !kagit.open && !P?.c && !/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName) && /^(bugun|sorular|defter|ayarlar|acilis|s[1-4]-.*)$/.test(bu().h)) { if (bu().h === 'acilis' && S.basladi) { M = [{ h: 'bugun' }]; history.replaceState({ d: 0 }, '', '#bugun'); } ciz(true); } };
 function sekmeler() {
-  if (typeof BroadcastChannel === 'undefined' || ctx.store.kind !== 'idb') { ctx.onWrite = onLocalWrite; return; }
+  if (typeof BroadcastChannel === 'undefined' || ctx.store.kind !== 'idb') { ctx.onWrite = (s, v) => { onLocalWrite(s, v); degisti(); }; return; }
   const ch = new BroadcastChannel('ozel-egitim-ogrenme'); let g = 0, a = 0;
-  ctx.onWrite = (s, v) => { onLocalWrite(s, v); if (s === 'kv' && v?.key === 'bulut') return; clearTimeout(g); g = setTimeout(() => ch.postMessage('yazildi'), 150); };
+  ctx.onWrite = (s, v) => { onLocalWrite(s, v); if (s === 'kv' && v?.key === 'bulut') return; degisti(); clearTimeout(g); g = setTimeout(() => ch.postMessage('yazildi'), 150); };
   ch.onmessage = () => { clearTimeout(a); a = setTimeout(async () => { await loadState(); onOtherTab(); yenile(); }, 250); };
 }
 const ESKI = { mufredat: 'sorular', saha: 'sorular', gelisim: 'defter' };
 async function basla() {
-  try { await boot(); } catch (h) { console.error(h); main.innerHTML = '<p class="yukle">Uygulama açılamadı. Bağlantını kontrol et; kayıtların silinmez.<br><br><button class="d" onclick="location.reload()">Yeniden dene</button></p>'; return; }
+  try { await boot(); } catch (h) { console.error(h); main.innerHTML = '<p class="yukle">Uygulama açılamadı. Bağlantını kontrol et; kayıtların silinmez.<br><br><button class="d" data-yenile>Yeniden dene</button></p>'; return; }
   const d = A = ctx.index; A.M = Object.fromEntries(d.methods.map(x => [x.id, x])); A.V = Object.fromEntries(d.cases.map(x => [x.id, x])); A.D = Object.fromEntries(d.dl.map(x => [x[0], x])); A.L = Object.fromEntries(d.lists.map(x => [x.id, x])); d.qs.forEach(q => Q[q.id] = q); A.say.dg = A.dg.length;
   await yolOku(); gorunum(); sekmeler(); ctx.onStorageError = m => duyur(m);
   /* Eski uygulamadan ilk geçiş: önce güvenlik kopyası; gizli derslerin soruları gizlenir */
@@ -714,6 +759,7 @@ async function basla() {
   const ilk = startCloud({ status: () => { const x = HESAP[cloud.phase] || HESAP.yok; if ($('#hesap')) { $('#hesap').textContent = x[0] + '.'; $('#hesap2').textContent = x[1]; } }, changed: () => { ctx.onWrite?.('kv', null); yenile(); } });
   if (!S.basladi && cloud.phase === 'bekle') await Promise.race([ilk.then(yolOku), new Promise(o => setTimeout(o, 4000))]);
   if (S.basladi && bu().h === 'acilis') { M = [{ h: 'bugun' }]; history.replaceState({ d: 0 }, '', '#bugun'); }
+  if (document.querySelector('meta[name=yedek][content=github]') && ctx.store.kind === 'idb') await depoKur(() => ctx.store, depoCiz);
   await ciz(); window.__hazir = true;
   if (!/firefox/i.test(navigator.userAgent)) try { await navigator.storage?.persist?.(); } catch { }
   if ('serviceWorker' in navigator) try {
