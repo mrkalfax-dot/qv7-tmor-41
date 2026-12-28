@@ -442,7 +442,7 @@ E.o = async id => {
     ${k.bag ? `<section><h2>Derinine inmek için</h2><ul class="dizi" style="padding:0">${k.bag.map(bagSatir).join('')}</ul></section>` : ''}
     <section id="b-kaynak" data-sesyok><h2>Kaynaklar</h2>${k.kay ? `<ul class="kucuk">${k.kay.map(x => `<li><a href="${e(D.kay[x][1])}" target="_blank" rel="noopener noreferrer">${e(D.kay[x][0])}</a></li>`).join('')}</ul><p class="kucuk soluk">Yabancı kaynaklar Türkiye’deki okul düzenine uyarlandı. Okulunun planı ve hekimin sözü önce gelir.</p>` : '<p class="kucuk">Bu sayfa uygulamadaki konulardan derlendi; kaynakları o konuların sonunda.</p>'}<button class="lnk" data-hata="o-${id}">Bu sayfada bir hata var</button></section></article>`, alt: yan ? donDugme() : sonra(q) };
 };
-E.durumlar = () => arac('Şu an ne yapayım?', 'Sınıfta olanı bul; ilk adım, elenecekler ve plan tek sayfada.', `<a class="sor" href="#ara">${ik('ara')}<span>Kendi sözlerinle ara</span></a>${A.kat.map(([i, a]) => { const l = A.dl.filter(x => x[2] === i); return l.length ? `<h2 style="margin-top:30px">${e(a)}</h2><ul class="dizi">${l.map(x => satir('o-' + x[0], x[3])).join('')}</ul>` : ''; }).join('')}`);
+E.durumlar = () => arac('Şu an ne yapayım?', 'Sınıfta olanı bul; ilk adım, elenecekler ve plan tek sayfada.', `<a class="sor" href="#ara">${ik('ara')}<span>Kendi sözlerinle ara</span></a><div class="cip sar" role="group" aria-label="Bölüme git">${A.kat.map(([i, a]) => `<button data-kay="kt-${i}">${e(a)}</button>`).join('')}</div>${A.kat.map(([i, a]) => { const l = A.dl.filter(x => x[2] === i); return l.length ? `<h2 id="kt-${i}" tabindex="-1" style="margin-top:34px">${e(a)}</h2><ul class="dizi">${l.map(x => satir('o-' + x[0], x[3])).join('')}</ul>` : ''; }).join('')}`);
 
 /* Arama: bütün metnin içine bakar, geçtiği yeri gösterir ve orada açar */
 let ARA = '', ARATUR = '', motor = null, sonAra = null, araNo = 0, kacZ = 0;
@@ -628,6 +628,7 @@ document.addEventListener('click', o => {
   else if ('yenile' in d) location.reload();
   else if (d.listesil) { const l = Object.keys(K.liste).filter(k => k.startsWith(d.listesil + ':')); l.forEach(k => delete K.liste[k]); vYaz('checklists', l.map(k => [k, undefined])); ciz(true); }
   else if ('tazele' in d) ciz();
+  else if (d.kay) { const x = $('#' + d.kay); scrollTo({ top: x.getBoundingClientRect().top + scrollY - 16 }); x.focus({ preventScroll: true }); }
   else if ('atur' in d) { ARATUR = d.atur; araYaz(); $(`[data-atur="${ARATUR}"]`)?.focus({ preventScroll: true }); }
   else if ('kacti' in d) { kacir(ARA); duyur('Not ettim. Defterim’de “Bulamadığın aramalar” altında.'); }
   else if ('kackop' in d) kopya(kacList().map(x => '- ' + x.s).join('\n'));
@@ -682,7 +683,7 @@ async function yukleYedek(m) {
 }
 
 /* ---------- Açılış */
-const SURUM = '22';
+const SURUM = '23';
 let yeniSurum = false;
 /* Yer ekranındayken ve bir şey yazılmıyorken dışarıdan gelen değişiklik ekrana yansır */
 const yenile = async () => { await yolOku(); gorunum(); if (A && cizili && !kagit.open && !P?.c && !/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName) && /^(bugun|sorular|defter|ayarlar|acilis|s[1-4]-.*)$/.test(bu().h)) { if (bu().h === 'acilis' && S.basladi) { M = [{ h: 'bugun' }]; history.replaceState({ d: 0 }, '', '#bugun'); } ciz(true); } };

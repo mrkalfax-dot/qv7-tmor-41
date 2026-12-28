@@ -330,3 +330,4 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:var(--us);backgroun
 mark{background:none;color:var(--yazi);font-weight:700;text-decoration:underline;text-decoration-color:var(--vurgu);text-decoration-thickness:2px;text-underline-offset:3px}
 @media(min-width:700px){.d-acil{margin-inline:0;border-radius:var(--yv)}}
 #b-kaynak li a{display:block;padding:11px 0}
+.cip.sar{flex-wrap:wrap;overflow:visible;margin:22px 0 0;padding:0}.dizi h2:focus,h2[id^=kt-]:focus{outline:none}

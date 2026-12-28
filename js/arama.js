@@ -26,7 +26,7 @@ export function kok(w) {
   bellek.set(w, r); return r;
 }
 /* Tek başına ayırt etmeyen sözler: hiç sayılmaz ya da az sayılır */
-const BOS = new Set('ve bir bu su cok icin ne nasil ama ile de da mi mu ki diye gibi ben sen o hic her sey seyi seyler hep surekli duruyor ediyor eder etmek etti yapayim yapmaliyim yaparim yapabilirim ne zaman neden niye nicin olarak olan oluyor olur oldu olsun var daha en kadar sonra once zaman galiba sanirim bana beni benim onu ona onun lazim gerek gerekiyor istiyorum lutfen yardim hocam acaba durmadan ikide boyle soyle simdi artik bile sadece yalniz icinde disari kac kim kimler kimse olabilir olmali olabiliyor miyim muyum misin tekrar sirasinda ortasinda boyunca icinden arasinda uzerinde ustune ustunde altinda yaninda yanina yukari asagi disina gibi haftalardir gunlerdir aylardir cunku gore hiçbir hicbir tane falan kendi'.split(' ').filter(x => x !== 'kendi'));
+const BOS = new Set('ve bir bu su cok icin ne nasil ama ile de da mi mu ki diye gibi ben sen o hic her sey seyi seyler hep surekli duruyor ediyor eder etmek etti yapayim yapmaliyim yaparim yapabilirim ne zaman neden niye nicin olarak olan oluyor olur oldu olsun var daha en kadar sonra once zaman galiba sanirim bana beni benim onu ona onun lazim gerek gerekiyor istiyorum lutfen yardim hocam acaba durmadan ikide boyle soyle simdi artik bile sadece yalniz icinde disari yi yu ya ye nin nun hala sey seyi seyler kac kim kimler kimse olabilir olmali olabiliyor miyim muyum misin tekrar sirasinda ortasinda boyunca icinden arasinda uzerinde ustune ustunde altinda yaninda yanina yukari asagi disina gibi haftalardir gunlerdir aylardir cunku gore hiçbir hicbir tane falan kendi'.split(' ').filter(x => x !== 'kendi'));
 const AZ = { ogrenc: .12, ogrenci: .12, cocuk: .12, cocu: .12, sinif: .3, ders: .3, okul: .4, ogretmen: .35, ogret: .5, kendi: .75, yap: .3, et: .1, ol: .1, dur: .15, iste: .45, ist: .45, ver: .35, al: .45, gel: .5, git: .5, cik: .5, soyl: .5, masa: .35, sira: .5, duvar: .35, bil: .4, el: .6, yer: .35, bas: .9, kop: .7, bul: .3, basl: .4, gun: .3, evd: .8, haft: .35, bahc: .5, gez: .5, ogl: .35, sabah: .6, sandaly: .5, teneffus: .5, kaybet: .9, bozuk: .6, dusuk: .5, anlam: .7, duzen: .5, cal: .8, ac: .5, atl: .7, kir: .8, iy: .3, kot: .5, buyuk: .5, kucuk: .5, yeni: .4, ozel: .4, egit: .4, egitim: .4, baska: .3, bask: .3, hatal: .7, hata: .7, gec: .5, koy: .3, calis: .5 };
 /* Eş ve yakın anlamlılar. Aynı satırdakiler birbirini bulur. */
 const ES = `vur carp yumruk tokat tokatl tekm yumrukl dov
@@ -130,7 +130,7 @@ devamsiz devamsizl
 yapistiric silgi
 reddet hayir`.split('\n').map(l => l.split(' ').filter(Boolean).map(x => OZEL[x] || bitir(x)));
 const esM = new Map(); for (const g of ES) for (const a of g) for (const b of g) if (a !== b) (esM.get(a) || esM.set(a, new Set()).get(a)).add(b);
-export const sozler = s => kat(s).split(' ').filter(w => w && (w.length > 1 || /\d/.test(w))).filter(w => !BOS.has(w)).map(h => ({ ...kok(h), h })).filter(x => x.k.length > 1);
+export const sozler = s => kat(s).replace(/(^| )[a-z] (y[aeiu] )?(ile|ve) [a-z]( |$)/g, '$&harf ').split(' ').filter(w => w && (w.length > 1 || /\d/.test(w))).filter(w => !BOS.has(w)).map(h => ({ ...kok(h), h })).filter(x => x.k.length > 1);
 const az = k => AZ[k] ?? 1;
 /* Harf yanlışı: bir harf eksik, fazla, yanlış ya da yer değiştirmiş; uzun sözde iki */
 export function uzak(a, b, en) {
