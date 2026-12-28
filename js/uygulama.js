@@ -533,6 +533,7 @@ E.hatalar = async () => { const { list } = await getKV('hatalar', { list: [] });
 let sira1 = 0;
 function gecerli(r, p) { return E[r] && !! ({ o: A.D, s1: Q, s2: Q, s3: Q, s4: Q, p: Q, nasil: Q, sonra: Q, k: A.topics, pk: A.topics, y: A.M, v: A.V, a: A.work, l: A.L }[r] || { '': 1 })[p]; }
 /* Çift dokunuş korunur: ekran değişirken ya da yeni açılmışken ilerleten düğme ikinci kez iş yapmaz */
+let dokundu = false; for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { dokundu = true; }, { capture: true, once: true });
 let hedef = null; /* aramadan gelince sayfanın eşleşen yerinde açılır */
 let mesgul = false, cizAn = 0, ilerledi = false;
 const ILERLET = ['okudum', 'cevap', 'kart', 'karar', 'sonraki', 'cevir', 'devamv', 'bitir', 'dene', 'kendi', 'atson', 'yukle', 'gizle', 'yeniden', 'yenitekrar'];
@@ -681,7 +682,7 @@ async function yukleYedek(m) {
 }
 
 /* ---------- Açılış */
-const SURUM = '21';
+const SURUM = '22';
 let yeniSurum = false;
 /* Yer ekranındayken ve bir şey yazılmıyorken dışarıdan gelen değişiklik ekrana yansır */
 const yenile = async () => { await yolOku(); gorunum(); if (A && cizili && !kagit.open && !P?.c && !/^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement?.tagName) && /^(bugun|sorular|defter|ayarlar|acilis|s[1-4]-.*)$/.test(bu().h)) { if (bu().h === 'acilis' && S.basladi) { M = [{ h: 'bugun' }]; history.replaceState({ d: 0 }, '', '#bugun'); } ciz(true); } };
@@ -716,8 +717,8 @@ async function basla() {
   if (!/firefox/i.test(navigator.userAgent)) try { await navigator.storage?.persist?.(); } catch { }
   if ('serviceWorker' in navigator) try {
     const vardi = !!navigator.serviceWorker.controller, r = await navigator.serviceWorker.register('sw.js');
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (vardi) { yeniSurum = true; if (bu().h === 'bugun') ciz(true); } });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!vardi) return; yeniSurum = true; if (!dokundu) location.reload(); else if (bu().h === 'bugun') ciz(true); else duyur('Yeni sürüm indi. Uygulamadan çıkıp dönünce açılacak.'); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (yeniSurum && !/TEXTAREA|INPUT/.test(document.activeElement?.tagName) && !$('dialog')?.open) return location.reload(); r.update().catch(() => { }); });
   } catch { }
 }
 basla();
